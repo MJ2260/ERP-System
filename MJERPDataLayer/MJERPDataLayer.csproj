@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>{2A3D8314-F400-42C4-B64D-C805FC190731}</ProjectGuid>
+    <OutputType>Library</OutputType>
+    <AppDesignerFolder>Properties</AppDesignerFolder>
+    <RootNamespace>MJERPDataLayer</RootNamespace>
+    <AssemblyName>MJERPDataLayer</AssemblyName>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <FileAlignment>512</FileAlignment>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>bin\Debug\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <DebugType>pdbonly</DebugType>
+    <Optimize>true</Optimize>
+    <OutputPath>bin\Release\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Xml.Linq" />
+    <Reference Include="System.Data.DataSetExtensions" />
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.Xml" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="AdjustmentTypesDAL.cs" />
+    <Compile Include="AuditLogDAL.cs" />
+    <Compile Include="BranchesDAL.cs" />
+    <Compile Include="BranchWarehouseDAL.cs" />
+    <Compile Include="CashBoxesDAL.cs" />
+    <Compile Include="CategoriesDAL.cs" />
+    <Compile Include="clsDataSettings.cs" />
+    <Compile Include="clsVariantDisassemblyDetailsDAL.cs" />
+    <Compile Include="CustomersDAL.cs" />
+    <Compile Include="ExpensesDAL.cs" />
+    <Compile Include="ExpenseTypesDAL.cs" />
+    <Compile Include="FinancialTransactionsDAL.cs" />
+    <Compile Include="FinancialTransactionTypesDAL.cs" />
+    <Compile Include="InstallmentPaymentsDAL.cs" />
+    <Compile Include="InstallmentPlansDAL.cs" />
+    <Compile Include="InvoiceStatusDAL.cs" />
+    <Compile Include="MovementTypesDAL.cs" />
+    <Compile Include="PaymentTypesDAL.cs" />
+    <Compile Include="ProductsDAL.cs" />
+    <Compile Include="ProductVariantsDAL.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="PurchaseInvoiceItemsDAL.cs" />
+    <Compile Include="PurchaseInvoicesDAL.cs" />
+    <Compile Include="PurchaseReturnItemsDAL.cs" />
+    <Compile Include="PurchaseReturnsDAL.cs" />
+    <Compile Include="ReferenceTypesDAL.cs" />
+    <Compile Include="ReportsDAL.cs" />
+    <Compile Include="RolesDAL.cs" />
+    <Compile Include="SalesInvoiceItemsDAL.cs" />
+    <Compile Include="SalesInvoicesDAL.cs" />
+    <Compile Include="SalesReturnItemsDAL.cs" />
+    <Compile Include="SalesReturnsDAL.cs" />
+    <Compile Include="StockAdjustmentItemsDAL.cs" />
+    <Compile Include="StockAdjustmentsDAL.cs" />
+    <Compile Include="StockDAL.cs" />
+    <Compile Include="StockMovementsDAL.cs" />
+    <Compile Include="StockTransferItemsDAL.cs" />
+    <Compile Include="stockTransfersDAL.cs" />
+    <Compile Include="SuppliersDAL.cs" />
+    <Compile Include="UnitConversionsDAL.cs" />
+    <Compile Include="UnitsDAL.cs" />
+    <Compile Include="UserBranchesDAL.cs" />
+    <Compile Include="UsersDAL.cs" />
+    <Compile Include="VariantBarcodesDAL.cs" />
+    <Compile Include="VariantUnitPricesDAL.cs" />
+    <Compile Include="WarehousesDAL.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Entities\Entities.csproj">
+      <Project>{d0d2b32f-15c8-4473-8bfa-4988adc992ed}</Project>
+      <Name>Entities</Name>
+    </ProjectReference>
+    <ProjectReference Include="..\Shared\Shared.csproj">
+      <Project>{4dbf8997-62ad-4868-8206-c9627549161d}</Project>
+      <Name>Shared</Name>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>
