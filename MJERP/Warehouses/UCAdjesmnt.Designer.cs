@@ -45,10 +45,6 @@
             this.txtBarcode = new System.Windows.Forms.TextBox();
             this.panel2 = new System.Windows.Forms.Panel();
             this.dgv = new System.Windows.Forms.DataGridView();
-            this.panel3 = new System.Windows.Forms.Panel();
-            this.label6 = new System.Windows.Forms.Label();
-            this.textBox1 = new System.Windows.Forms.TextBox();
-            this.button1 = new System.Windows.Forms.Button();
             this.VariantID = new System.Windows.Forms.DataGridViewTextBoxColumn();
             this.UnitID = new System.Windows.Forms.DataGridViewTextBoxColumn();
             this.UnitName = new System.Windows.Forms.DataGridViewTextBoxColumn();
@@ -56,6 +52,10 @@
             this.ProductName = new System.Windows.Forms.DataGridViewTextBoxColumn();
             this.CurrentStock = new System.Windows.Forms.DataGridViewTextBoxColumn();
             this.QuantityDifference = new System.Windows.Forms.DataGridViewTextBoxColumn();
+            this.panel3 = new System.Windows.Forms.Panel();
+            this.label6 = new System.Windows.Forms.Label();
+            this.textBox1 = new System.Windows.Forms.TextBox();
+            this.button1 = new System.Windows.Forms.Button();
             this.searchPanel.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.pictureBox1)).BeginInit();
             this.panel1.SuspendLayout();
@@ -136,9 +136,9 @@
             this.label2.ForeColor = System.Drawing.Color.White;
             this.label2.Location = new System.Drawing.Point(667, 0);
             this.label2.Name = "label2";
-            this.label2.Size = new System.Drawing.Size(100, 43);
+            this.label2.Size = new System.Drawing.Size(127, 43);
             this.label2.TabIndex = 2;
-            this.label2.Text = "نوع الضرر";
+            this.label2.Text = "نوع التسوية";
             // 
             // comboWarehouses
             // 
@@ -150,6 +150,7 @@
             this.comboWarehouses.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
             this.comboWarehouses.Size = new System.Drawing.Size(290, 45);
             this.comboWarehouses.TabIndex = 1;
+            this.comboWarehouses.SelectionChangeCommitted += new System.EventHandler(this.comboWarehouses_SelectionChangeCommitted);
             // 
             // label1
             // 
@@ -261,54 +262,6 @@
             this.dgv.Size = new System.Drawing.Size(1310, 437);
             this.dgv.TabIndex = 2;
             // 
-            // panel3
-            // 
-            this.panel3.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(70)))), ((int)(((byte)(80)))), ((int)(((byte)(100)))));
-            this.panel3.Controls.Add(this.label6);
-            this.panel3.Controls.Add(this.textBox1);
-            this.panel3.Controls.Add(this.button1);
-            this.panel3.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.panel3.Location = new System.Drawing.Point(0, 597);
-            this.panel3.Name = "panel3";
-            this.panel3.Size = new System.Drawing.Size(1310, 145);
-            this.panel3.TabIndex = 5;
-            // 
-            // label6
-            // 
-            this.label6.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-            this.label6.AutoSize = true;
-            this.label6.Font = new System.Drawing.Font("Cairo", 13.8F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.label6.ForeColor = System.Drawing.Color.White;
-            this.label6.Location = new System.Drawing.Point(454, 2);
-            this.label6.Name = "label6";
-            this.label6.Size = new System.Drawing.Size(117, 43);
-            this.label6.TabIndex = 35;
-            this.label6.Text = "الملاحظات";
-            // 
-            // textBox1
-            // 
-            this.textBox1.Location = new System.Drawing.Point(7, 40);
-            this.textBox1.Multiline = true;
-            this.textBox1.Name = "textBox1";
-            this.textBox1.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
-            this.textBox1.Size = new System.Drawing.Size(557, 65);
-            this.textBox1.TabIndex = 34;
-            // 
-            // button1
-            // 
-            this.button1.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(33)))), ((int)(((byte)(150)))), ((int)(((byte)(243)))));
-            this.button1.FlatAppearance.BorderSize = 0;
-            this.button1.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.button1.Font = new System.Drawing.Font("Cairo", 13.8F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.button1.ForeColor = System.Drawing.Color.White;
-            this.button1.Location = new System.Drawing.Point(1040, 22);
-            this.button1.Name = "button1";
-            this.button1.Size = new System.Drawing.Size(262, 69);
-            this.button1.TabIndex = 32;
-            this.button1.Text = "حفظ";
-            this.button1.UseVisualStyleBackColor = false;
-            this.button1.Click += new System.EventHandler(this.btnSave_Click);
-            // 
             // VariantID
             // 
             this.VariantID.HeaderText = "VariantID";
@@ -356,6 +309,54 @@
             this.QuantityDifference.HeaderText = "الكمية الفعلية";
             this.QuantityDifference.MinimumWidth = 6;
             this.QuantityDifference.Name = "QuantityDifference";
+            // 
+            // panel3
+            // 
+            this.panel3.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(70)))), ((int)(((byte)(80)))), ((int)(((byte)(100)))));
+            this.panel3.Controls.Add(this.label6);
+            this.panel3.Controls.Add(this.textBox1);
+            this.panel3.Controls.Add(this.button1);
+            this.panel3.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.panel3.Location = new System.Drawing.Point(0, 597);
+            this.panel3.Name = "panel3";
+            this.panel3.Size = new System.Drawing.Size(1310, 145);
+            this.panel3.TabIndex = 5;
+            // 
+            // label6
+            // 
+            this.label6.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.label6.AutoSize = true;
+            this.label6.Font = new System.Drawing.Font("Cairo", 13.8F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.label6.ForeColor = System.Drawing.Color.White;
+            this.label6.Location = new System.Drawing.Point(454, 2);
+            this.label6.Name = "label6";
+            this.label6.Size = new System.Drawing.Size(117, 43);
+            this.label6.TabIndex = 35;
+            this.label6.Text = "الملاحظات";
+            // 
+            // textBox1
+            // 
+            this.textBox1.Location = new System.Drawing.Point(7, 40);
+            this.textBox1.Multiline = true;
+            this.textBox1.Name = "textBox1";
+            this.textBox1.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
+            this.textBox1.Size = new System.Drawing.Size(557, 65);
+            this.textBox1.TabIndex = 34;
+            // 
+            // button1
+            // 
+            this.button1.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(33)))), ((int)(((byte)(150)))), ((int)(((byte)(243)))));
+            this.button1.FlatAppearance.BorderSize = 0;
+            this.button1.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.button1.Font = new System.Drawing.Font("Cairo", 13.8F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.button1.ForeColor = System.Drawing.Color.White;
+            this.button1.Location = new System.Drawing.Point(1040, 22);
+            this.button1.Name = "button1";
+            this.button1.Size = new System.Drawing.Size(262, 69);
+            this.button1.TabIndex = 32;
+            this.button1.Text = "حفظ";
+            this.button1.UseVisualStyleBackColor = false;
+            this.button1.Click += new System.EventHandler(this.btnSave_Click);
             // 
             // UCAdjesmnt
             // 

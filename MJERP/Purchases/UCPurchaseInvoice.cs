@@ -29,17 +29,15 @@ namespace MJERP.Purchases
         private void LoadDataIncomboCashBox()
         {
             comboCashBox.Items.Clear();
-
-            foreach
-            (
-                var item in
-                CashBoxesService.GetAllCashBoxes()
-            )
+            foreach (var item in CashBoxesService.GetAllCashBoxes())
             {
                 comboCashBox.Items.Add(item);
             }
 
-            comboCashBox.SelectedIndex = 2;
+            if (comboCashBox.Items.Count > 2)
+                comboCashBox.SelectedIndex = 2;
+            else if (comboCashBox.Items.Count > 0)
+                comboCashBox.SelectedIndex = 0;
         }
         public UCPurchaseInvoice(MainForm frm)
         {
@@ -163,21 +161,17 @@ namespace MJERP.Purchases
 
         private void button1_Click(object sender, EventArgs e)
         {
-            var product = (Product)comboProudect.SelectedItem;
-            var unit = (Unit)comboUnits.SelectedItem;
-            var variant = (ProductVariant)comboVariants.SelectedItem;
+            var product = comboProudect.SelectedItem as Product;
+            var unit = comboUnits.SelectedItem as Unit;
+            var variant = comboVariants.SelectedItem as ProductVariant;
 
             if (product == null || unit == null || variant == null)
             {
-                MessageBox.Show("يجب ان تكون البيانات صحيحة");
+                MessageBox.Show("يرجى اختيار المنتج والوحدة والصنف بشكل صحيح", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-
-
-            // 🔥 هنا تجيب السعر من الداتابيس
             var price = VariantUnitPricesService.GetPrice(variant.VariantID, unit.UnitID);
-
             decimal buyPrice = price?.PurchasePrice ?? 0;
             decimal sellPrice = price?.SalePrice ?? 0;
 
@@ -186,13 +180,10 @@ namespace MJERP.Purchases
             foreach (DataGridViewRow row in dgvInvoice.Rows)
             {
                 if (row.IsNewRow) continue;
-                if (Convert.ToInt32(row.Cells["VariantID"].Value) == variant.VariantID
-&& Convert.ToInt32(row.Cells["UnitID"].Value) == unit.UnitID)
+                if (Convert.ToInt32(row.Cells["VariantID"].Value) == variant.VariantID &&
+                    Convert.ToInt32(row.Cells["UnitID"].Value) == unit.UnitID)
                 {
-                    int qty = row.Cells["Qty"].Value != null
-                        ? Convert.ToInt32(row.Cells["Qty"].Value)
-                        : 0;
-
+                    decimal qty = row.Cells["Qty"].Value != null ? Convert.ToDecimal(row.Cells["Qty"].Value) : 0;
                     qty++;
 
                     row.Cells["Qty"].Value = qty;
@@ -203,7 +194,6 @@ namespace MJERP.Purchases
                 }
             }
 
-            // ➕ إذا ما موجود
             if (!found)
             {
                 dgvInvoice.Rows.Add(
@@ -219,6 +209,7 @@ namespace MJERP.Purchases
                 );
             }
 
+            CalculateInvoiceTotal();
         }
 
         private void comboUnits_SelectionChangeCommitted(object sender, EventArgs e)
@@ -275,21 +266,13 @@ namespace MJERP.Purchases
 
             var row = dgvInvoice.Rows[e.RowIndex];
 
-            // 🔥 إذا تغيرت الكمية أو سعر الشراء
             if (dgvInvoice.Columns[e.ColumnIndex].Name == "Qty" ||
                 dgvInvoice.Columns[e.ColumnIndex].Name == "BuyPrice")
             {
-                decimal buyPrice = row.Cells["BuyPrice"].Value != null
-                    ? Convert.ToDecimal(row.Cells["BuyPrice"].Value)
-                    : 0;
-
-                int qty = row.Cells["Qty"].Value != null
-                    ? Convert.ToInt32(row.Cells["Qty"].Value)
-                    : 0;
+                decimal buyPrice = (row.Cells["BuyPrice"].Value != null && decimal.TryParse(row.Cells["BuyPrice"].Value.ToString(), out decimal bp)) ? bp : 0;
+                decimal qty = (row.Cells["Qty"].Value != null && decimal.TryParse(row.Cells["Qty"].Value.ToString(), out decimal q)) ? q : 0;
 
                 row.Cells["Total"].Value = qty * buyPrice;
-
-                // 🔥 تحديث مجموع الفاتورة
                 CalculateInvoiceTotal();
             }
         }
@@ -344,41 +327,26 @@ namespace MJERP.Purchases
         private void HandleBarcode()
         {
             string barcode = txtBarcode.Text.Trim();
-
             if (string.IsNullOrWhiteSpace(barcode))
                 return;
 
             VariantBarcodesService service = new VariantBarcodesService();
-
             var item = service.GetItemByBarcode(barcode);
 
             if (item == null)
             {
-                MessageBox.Show("الباركود غير موجود");
+                MessageBox.Show("الباركود غير موجود بالنظام", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 txtBarcode.Clear();
                 txtBarcode.Focus();
                 return;
             }
-            Refresh();
-            // 1️⃣ أول شي الوحدة
-            comboUnits.SelectedItem = comboUnits.Items
-                .Cast<Unit>()
-                .FirstOrDefault(x => x.UnitID == item.UnitID);
 
-            // 2️⃣ بعدها المنتج
-            comboProudect.SelectedItem = comboProudect.Items
-                .Cast<Product>()
-                .FirstOrDefault(x => x.ProductID == item.ProductID);
-
-            // 3️⃣ هسه نحمل الفاريانتات (بعد الاثنين)
+            // تحديث الفلاتر العلوية للعرض فقط بدون تصفير اختيارات الفاتورة
+            comboUnits.SelectedItem = comboUnits.Items.Cast<Unit>().FirstOrDefault(x => x.UnitID == item.UnitID);
+            comboProudect.SelectedItem = comboProudect.Items.Cast<Product>().FirstOrDefault(x => x.ProductID == item.ProductID);
             LoadDataIncomboVariants();
+            comboVariants.SelectedItem = comboVariants.Items.Cast<ProductVariant>().FirstOrDefault(x => x.VariantID == item.VariantID);
 
-            // 4️⃣ نحدد الفاريانت
-            comboVariants.SelectedItem = comboVariants.Items
-                .Cast<ProductVariant>()
-                .FirstOrDefault(x => x.VariantID == item.VariantID);
-
-            // 🔥 بعدها يضيف للفاتورة
             AddToInvoice(item);
 
             txtBarcode.Clear();
@@ -396,11 +364,12 @@ namespace MJERP.Purchases
                 if (Convert.ToInt32(row.Cells["VariantID"].Value) == item.VariantID &&
                     Convert.ToInt32(row.Cells["UnitID"].Value) == item.UnitID)
                 {
-                    int qty = Convert.ToInt32(row.Cells["Qty"].Value);
+                    decimal qty = Convert.ToDecimal(row.Cells["Qty"].Value);
                     qty++;
 
+                    decimal currentBuyPrice = Convert.ToDecimal(row.Cells["BuyPrice"].Value);
                     row.Cells["Qty"].Value = qty;
-                    row.Cells["Total"].Value = qty * item.PurchasePrice;
+                    row.Cells["Total"].Value = qty * currentBuyPrice;
 
                     found = true;
                     break;
@@ -421,57 +390,83 @@ namespace MJERP.Purchases
                     item.PurchasePrice
                 );
             }
+
+            CalculateInvoiceTotal();
         }
 
         private void button4_Click(object sender, EventArgs e)
         {
             try
             {
-                PurchaseInvoice purchase = new PurchaseInvoice();
+                if (dgvInvoice.Rows.Cast<DataGridViewRow>().All(r => r.IsNewRow))
+                {
+                    MessageBox.Show("يرجى إضافة صنف واحد على الأقل للفاتورة!", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
 
-                // 🔴 بيانات الفاتورة
+                if (cmbSuppliers.SelectedItem == null || comboWarehouses.SelectedItem == null || cmbPaymentType.SelectedItem == null)
+                {
+                    MessageBox.Show("يرجى التأكد من اختيار المورد والمخزن وطريقة الدفع!", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                PurchaseInvoice purchase = new PurchaseInvoice();
                 purchase.SupplierID = ((Supplier)cmbSuppliers.SelectedItem).SupplierID;
                 purchase.BranchID = Session.CurrentUser.BranchID;
                 purchase.WarehouseID = ((WarehouseDTO)comboWarehouses.SelectedItem).WarehouseID;
-                purchase.PaymentTypeID = ((PaymentType)cmbPaymentType.SelectedItem).PaymentTypeID;
 
-                purchase.CashBoxID = ((CashBox)comboCashBox.SelectedItem).CashBoxID;
-                if(purchase.CashBoxID != 0)
-                {if (CalculateInvoiceTotalde() > CashBoxesService.GetCashBoxBalance(purchase.CashBoxID).CurrentBalance)
+                var paymentType = (PaymentType)cmbPaymentType.SelectedItem;
+                purchase.PaymentTypeID = paymentType.PaymentTypeID;
+                purchase.CashBoxID = (comboCashBox.SelectedItem as CashBox)?.CashBoxID ?? 0;
+
+                decimal totalInvoice = CalculateInvoiceTotalde();
+                if (totalInvoice <= 0)
+                {
+                    MessageBox.Show("إجمالي الفاتورة يجب أن يكون أكبر من صفر!", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                // فحص رصيد الصندوق فقط إذا كان الدفع نقدي (وليس آجلاً)
+                bool isCredit = cmbPaymentType.Text.Contains("آجل") || cmbPaymentType.Text.Contains("اجل") || paymentType.PaymentTypeID == 2; if (!isCredit && purchase.CashBoxID > 0)
+                {
+                    var cashBoxInfo = CashBoxesService.GetCashBoxBalance(purchase.CashBoxID);
+                    if (cashBoxInfo != null && totalInvoice > cashBoxInfo.CurrentBalance)
                     {
-                        MessageBox.Show("لا توجد سيولة كافيه في هذا الصندوق " + CashBoxesService.GetCashBoxBalance(purchase.CashBoxID).CashBoxName);
+                        MessageBox.Show("لا توجد سيولة كافية في هذا الصندوق: " + cashBoxInfo.CashBoxName, "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                         return;
                     }
                 }
 
                 purchase.CreatedByUserID = Session.CurrentUser.UserID;
-
-                // 🔵 الأصناف
                 purchase.Items = new List<PurchaseInvoiceItem>();
 
                 foreach (DataGridViewRow row in dgvInvoice.Rows)
                 {
                     if (row.IsNewRow) continue;
 
-                    PurchaseInvoiceItem item = new PurchaseInvoiceItem();
+                    decimal qty = Convert.ToDecimal(row.Cells["Qty"].Value);
+                    decimal buyPrice = Convert.ToDecimal(row.Cells["BuyPrice"].Value);
+                    decimal sellPrice = Convert.ToDecimal(row.Cells["SellPrice"].Value);
 
-                    item.VariantID = Convert.ToInt32(row.Cells["VariantID"].Value);
-                    item.UnitID = Convert.ToInt32(row.Cells["UnitID"].Value);
-                    item.Quantity = Convert.ToDecimal(row.Cells["Qty"].Value);
+                    if (qty <= 0 || buyPrice < 0)
+                    {
+                        MessageBox.Show("تأكد من صحة الكميات والأسعار في الجدول!", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
 
-                    // 🔥 مهم
-                    item.UnitPrice = Convert.ToDecimal(row.Cells["BuyPrice"].Value);
-                    item.SalePrice = Convert.ToDecimal(row.Cells["SellPrice"].Value);
-                    
+                    PurchaseInvoiceItem item = new PurchaseInvoiceItem
+                    {
+                        VariantID = Convert.ToInt32(row.Cells["VariantID"].Value),
+                        UnitID = Convert.ToInt32(row.Cells["UnitID"].Value),
+                        Quantity = qty,
+                        UnitPrice = buyPrice,
+                        SalePrice = sellPrice
+                    };
+
                     purchase.Items.Add(item);
                 }
 
-                
-
-
-                // 🔥 استدعاء السيرفيس
                 PurchaseInvoicesService service = new PurchaseInvoicesService();
-
                 var result = service.CreatePurchase(purchase);
 
                 if (!result.Success)
@@ -482,14 +477,14 @@ namespace MJERP.Purchases
 
                 MessageBox.Show("تمت عملية الشراء بنجاح ✅", "نجاح", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
-                // 🧹 تنظيف الشاشة
                 dgvInvoice.Rows.Clear();
+                lblTotal.Text = "0.00";
                 txtBarcode.Clear();
                 txtBarcode.Focus();
             }
             catch (Exception ex)
             {
-                MessageBox.Show("خطأ: " + ex.Message);
+                MessageBox.Show("خطأ: " + ex.Message, "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 

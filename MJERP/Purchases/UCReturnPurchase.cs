@@ -31,7 +31,9 @@ namespace MJERP.Purchases
             {
                 comboWarehouses.Items.Add(item);
             }
-            comboWarehouses.SelectedIndex = 0;
+
+            if (comboWarehouses.Items.Count > 0)
+                comboWarehouses.SelectedIndex = 0;
         }
 
 
@@ -131,28 +133,50 @@ namespace MJERP.Purchases
         }
         private void button1_Click(object sender, EventArgs e)
         {
+            if (string.IsNullOrWhiteSpace(txtserch.Text))
+            {
+                MessageBox.Show("يرجى إدخال رقم فاتورة الشراء أولاً", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                txtserch.Focus();
+                return;
+            }
+
+            if (comboWarehouses.SelectedItem == null)
+            {
+                MessageBox.Show("يرجى اختيار المخزن أولاً", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
             _PurchaseInvoice = PurchaseInvoicesService
                 .GetPurchaseInvoiceByInvoiceNumber(txtserch.Text.Trim());
 
             if (_PurchaseInvoice == null)
             {
-                MessageBox.Show("لا توجد فاتورة شراء بهذا الرقم");
+                MessageBox.Show("لا توجد فاتورة شراء بهذا الرقم", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            // 📦 جلب العناصر الخاصة بالإرجاع
+            // تحديد مخزن الفاتورة تلقائياً إن وجد ضمن مخازن المستخدم لضمان التطابق
+            for (int i = 0; i < comboWarehouses.Items.Count; i++)
+            {
+                if (((WarehouseDTO)comboWarehouses.Items[i]).WarehouseID == _PurchaseInvoice.WarehouseID)
+                {
+                    comboWarehouses.SelectedIndex = i;
+                    break;
+                }
+            }
+
+            int selectedWarehouseID = ((WarehouseDTO)comboWarehouses.SelectedItem).WarehouseID;
+
             var items = PurchaseReturnsService
-                .GetInvoiceItemsForReturn(_PurchaseInvoice.PurchaseInvoiceID, ((WarehouseDTO)comboWarehouses.SelectedItem).WarehouseID);
+                .GetInvoiceItemsForReturn(_PurchaseInvoice.PurchaseInvoiceID, selectedWarehouseID);
 
             if (items == null || items.Count == 0)
             {
-                MessageBox.Show("لا توجد عناصر في الفاتورة");
+                MessageBox.Show("لا توجد عناصر متاحة للإرجاع في هذه الفاتورة", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
-            // تحميل الداتا بالكريد
-            LoadGrid(items);
 
-            // حساب المجموع
+            LoadGrid(items);
             CalculateTotalPrice();
         }
 
@@ -236,16 +260,14 @@ namespace MJERP.Purchases
 
         private void button4_Click(object sender, EventArgs e)
         {
-            // ❗ تحقق من الفاتورة
             if (_PurchaseInvoice == null)
             {
-                MessageBox.Show("لا توجد فاتورة");
+                MessageBox.Show("يرجى البحث عن فاتورة شراء أولاً", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
             List<PurchaseReturnItem> items = new List<PurchaseReturnItem>();
 
-            // 🔁 قراءة الداتا من الكريد
             foreach (DataGridViewRow row in dgvReturn.Rows)
             {
                 if (row.IsNewRow) continue;
@@ -259,86 +281,74 @@ namespace MJERP.Purchases
                 decimal remaining = Convert.ToDecimal(row.Cells["colRemainingQty"].Value);
                 decimal stock = Convert.ToDecimal(row.Cells["colStockQty"].Value);
 
-                // 🔴 تحقق من المتبقي
                 if (qty > remaining)
                 {
-                    MessageBox.Show("الكمية المرتجعة أكبر من المتبقي");
+                    MessageBox.Show($"الكمية المرتجعة للصنف ({row.Cells["colProductName"].Value}) أكبر من المتبقي في الفاتورة!", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
 
-                // 🔴 تحقق من المخزون
                 if (qty > stock)
                 {
-                    MessageBox.Show("الكمية أكبر من الموجود بالمخزن");
+                    MessageBox.Show($"الكمية المرتجعة للصنف ({row.Cells["colProductName"].Value}) أكبر من المتوفر بالمخزن!", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
 
-                // 🟢 إضافة العنصر
+                decimal unitPrice = Convert.ToDecimal(row.Cells["colUnitPrice"].Value);
+
                 items.Add(new PurchaseReturnItem
                 {
                     PurchaseInvoiceItemID = Convert.ToInt32(row.Cells["colPurchaseInvoiceItemID"].Value),
                     VariantID = Convert.ToInt32(row.Cells["colVariantID"].Value),
                     UnitID = Convert.ToInt32(row.Cells["colUnitID"].Value),
-
                     Quantity = qty,
-                    UnitPrice = Convert.ToDecimal(row.Cells["colUnitPrice"].Value),
-                    TotalPrice = Convert.ToDecimal(row.Cells["colTotal"].Value)
+                    UnitPrice = unitPrice,
+                    TotalPrice = qty * unitPrice
                 });
             }
 
-            // ❗ إذا ماكو عناصر
             if (items.Count == 0)
             {
-                MessageBox.Show("لم يتم إدخال أي كمية للإرجاع");
+                MessageBox.Show("لم يتم إدخال أي كمية للإرجاع", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            // 💰 تحديد الكاش بوكس
-            int cashBoxId = 0;
+            int cashBoxId = Session.CurrentUser.CashBoxID ?? 0;
 
-            if (_PurchaseInvoice.PaymentTypeID == 1) // كاش
+            if (_PurchaseInvoice.PaymentTypeID == 1 && cashBoxId == 0)
             {
-                cashBoxId = Session.CurrentUser.CashBoxID ?? 0;
-
-                if (cashBoxId == 0)
-                {
-                    MessageBox.Show("لا يوجد صندوق مرتبط بالمستخدم");
-                    return;
-                }
+                MessageBox.Show("لا يوجد صندوق مرتبط بالمستخدم لاستلام مبلغ المرتجع النقدي", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
             }
 
-            // ❓ تأكيد العملية
-            if (MessageBox.Show("هل أنت متأكد من عملية الإرجاع؟", "تأكيد", MessageBoxButtons.YesNo) != DialogResult.Yes)
+            if (MessageBox.Show("هل أنت متأكد من إتمام عملية إرجاع المشتريات؟", "تأكيد", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return;
 
-            // 🟣 إنشاء الهيدر
             PurchaseReturn returnObj = new PurchaseReturn
             {
                 PurchaseInvoiceID = _PurchaseInvoice.PurchaseInvoiceID,
                 CashBoxID = cashBoxId,
-                Notes = "", // تگدر تربطه مع TextBox إذا تريد
+                Notes = "",
                 CreatedByUserID = Session.CurrentUser.UserID,
                 ReturnDate = DateTime.Now,
                 Items = items
             };
 
-            // 🚀 استدعاء السيرفيس
             PurchaseReturnsService service = new PurchaseReturnsService();
             var result = service.CreatePurchaseReturn(returnObj);
 
-            // ✅ النتيجة
             if (result.Success)
             {
-                MessageBox.Show("تم الإرجاع بنجاح ✅");
+                MessageBox.Show("تم إرجاع المشتريات بنجاح ✅", "نجاح", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
                 dgvReturn.Rows.Clear();
                 lbTotalPrice.Text = "0";
+                txtserch.Clear();
+                _PurchaseInvoice = null;
             }
             else
             {
-                MessageBox.Show(result.Message);
+                MessageBox.Show(result.Message, "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
-        
-    }
+        }
     }
 }

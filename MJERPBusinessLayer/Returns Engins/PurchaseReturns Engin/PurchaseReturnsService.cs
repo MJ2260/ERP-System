@@ -36,58 +36,56 @@ namespace MJERPBusinessLayer.Returns_Engins.PurchaseReturns_Engin
 
         public OperationResult CreatePurchaseReturn(PurchaseReturn purchaseReturn)
         {
-            // ================= VALIDATION =================
-
             if (purchaseReturn == null)
-                return OperationResult.Fail("لا يوجد بيانات");
+                return OperationResult.Fail("لا توجد بيانات");
 
             var invoice = PurchaseInvoicesService.GetPurchaseInvoiceByID(purchaseReturn.PurchaseInvoiceID);
             if (invoice == null)
-                return OperationResult.Fail("لا توجد هذه الفاتورة");
+                return OperationResult.Fail("لا توجد فاتورة شراء بهذا الرقم");
 
             if (UsersService.GetUserById(purchaseReturn.CreatedByUserID) == null)
                 return OperationResult.Fail("معرف المستخدم غير صالح");
 
             if (purchaseReturn.Items == null || purchaseReturn.Items.Count == 0)
-                return OperationResult.Fail("لا يوجد عناصر");
-            if (purchaseReturn.CashBoxID != 0)
-            {
-                if (CashBoxesService.GetCashBoxByID(purchaseReturn.CashBoxID) == null)
-                    return OperationResult.Fail("الصندوق غير موجود");
-            }
+                return OperationResult.Fail("لا توجد عناصر للإرجاع");
 
             decimal totalAmount = 0;
 
             foreach (var item in purchaseReturn.Items)
             {
                 if (item.Quantity <= 0)
-                    return OperationResult.Fail("يجب ان تكون الكمية اكبر من 0");
+                    return OperationResult.Fail("يجب أن تكون الكمية أكبر من 0");
 
                 var invoiceItem = PurchaseInvoicesService.GetItemByPurchaseInvoiceItemID(item.PurchaseInvoiceItemID);
-
                 if (invoiceItem == null)
                     return OperationResult.Fail("العنصر غير موجود في فاتورة الشراء");
-              
-                decimal returnedQty = PurchaseReturnItemsDAL
-                                         .GetTotalReturnedQuantity(item.PurchaseInvoiceItemID);
 
+                decimal returnedQty = PurchaseReturnItemsDAL.GetTotalReturnedQuantity(item.PurchaseInvoiceItemID);
                 decimal remainingQty = invoiceItem.Quantity - returnedQty;
 
                 if (item.Quantity > remainingQty)
-                    return OperationResult.Fail("الكمية المرجعة اكبر من المتبقي");
+                    return OperationResult.Fail($"الكمية المرتجعة ({item.Quantity}) أكبر من المتبقي في الفاتورة ({remainingQty})");
 
+                decimal priceForOne = invoiceItem.Quantity == 0 ? 0 : invoiceItem.TotalPrice / invoiceItem.Quantity;
+                item.UnitPrice = priceForOne;
+                item.TotalPrice = priceForOne * item.Quantity;
+                totalAmount += item.TotalPrice;
+            }
 
-                decimal priceForOne = invoiceItem.Quantity == 0
-                    ? 0
-                    : invoiceItem.TotalPrice / invoiceItem.Quantity;
-                totalAmount += priceForOne * item.Quantity;
+            // حساب التسوية المالية: خصم من الدين أولاً، وما زاد يُسترد نقداً للصندوق
+            decimal debtReduction = Math.Min(invoice.RemainingAmount, totalAmount);
+            decimal cashRefundAmount = totalAmount - debtReduction;
+
+            if (cashRefundAmount > 0)
+            {
+                if (purchaseReturn.CashBoxID <= 0 || CashBoxesService.GetCashBoxByID(purchaseReturn.CashBoxID) == null)
+                    return OperationResult.Fail("يرجى تحديد صندوق صالح لاستلام المبلغ المسترد من المورد");
             }
 
             purchaseReturn.ReturnDate = DateTime.Now;
             purchaseReturn.TotalReturnAmount = totalAmount;
 
             // ================= TRANSACTION =================
-
             using (SqlConnection connection = new SqlConnection(clsDataSettings.ConnectionString))
             {
                 connection.Open();
@@ -95,41 +93,38 @@ namespace MJERPBusinessLayer.Returns_Engins.PurchaseReturns_Engin
 
                 try
                 {
-                    // ===== 1. Insert Header =====
+                    // 1️⃣ إنشاء رأس المرتجع
                     int returnID = PurchaseReturnsDAL.Insert(purchaseReturn, connection, transaction);
                     if (returnID <= 0)
-                        throw new Exception("فشل إنشاء المرتجع");
+                        throw new Exception("فشل إنشاء مستند مرتجع المشتريات");
 
-                    // ===== Services =====
                     StockMovementsService movementService = new StockMovementsService();
                     StockService stockService = new StockService();
                     FinancialTransactionsService financialService = new FinancialTransactionsService();
 
-                    // ===== 2. Insert Items + Stock OUT =====
+                    // 2️⃣ إدخال تفاصيل المرتجع وإخراج البضاعة من المخزن (MovementTypeID = 6)
                     foreach (var item in purchaseReturn.Items)
                     {
                         item.PurchaseReturnID = returnID;
 
                         int itemID = PurchaseReturnItemsDAL.Insert(item, connection, transaction);
                         if (itemID <= 0)
-                            throw new Exception("فشل إدخال عنصر");
+                            throw new Exception("فشل إدخال عنصر المرتجع");
 
                         item.PurchaseReturnItemID = itemID;
 
-                        // ===== Stock OUT =====
                         StockMovement movement = new StockMovement
                         {
                             VariantID = item.VariantID,
                             WarehouseID = invoice.WarehouseID,
-                            MovementTypeID = 6, // Return to supplier
+                            MovementTypeID = 6, // ReturnToSupplier
                             Quantity = item.Quantity,
-                            ReferenceID = itemID,
-                            ReferenceTypeID = 6,
-                            UnitID =
-        item.UnitID,
+                            ReferenceID = returnID,
+                            ReferenceTypeID = 6, // PurchaseReturn
+                            UnitID = item.UnitID,
                             CreatedDate = DateTime.Now,
                             CreatedByUserID = purchaseReturn.CreatedByUserID,
-                            Notes = purchaseReturn.Notes
+                            Notes = string.IsNullOrWhiteSpace(purchaseReturn.Notes) ? $"مرتجع شراء #{returnID}" : purchaseReturn.Notes
                         };
 
                         var moveResult = movementService.CreateMovement(movement, connection, transaction);
@@ -141,50 +136,63 @@ namespace MJERPBusinessLayer.Returns_Engins.PurchaseReturns_Engin
                             throw new Exception(stockResult.Message);
                     }
 
-                    // ===== 3. Financial =====
-                    FinancialTransaction financial = new FinancialTransaction
+                    // 3️⃣ تحديث ذمة فاتورة الشراء (تخفيض الدين وتعديل المدفوع الفعلي)
+                    if (debtReduction > 0 || cashRefundAmount > 0)
                     {
-                        TransactionDate = DateTime.Now,
-                        Amount = purchaseReturn.TotalReturnAmount,
-                        ReferenceID = returnID,
-                        ReferenceTypeID = 6,
-                        CreatedByUserID = purchaseReturn.CreatedByUserID,
-                        FinancialTransactionTypeID = 9, // PurchaseReturn
-                        Notes = $"Purchase Return for Invoice #{invoice.PurchaseInvoiceID}",
-                        CashBoxID = purchaseReturn.CashBoxID
-                    };
+                        invoice.RemainingAmount -= debtReduction;
+                        invoice.PaidAmount = Math.Max(0, invoice.PaidAmount - cashRefundAmount);
 
-                    var finResult = financialService.CreateFinancialTransaction(financial, connection, transaction);
-                    if (!finResult.Success)
-                        throw new Exception(finResult.Message);
+                        bool invoiceUpdated = PurchaseInvoicesDAL.UpdatePayment(invoice, connection, transaction);
+                        if (!invoiceUpdated)
+                            throw new Exception("فشل تحديث رصيد فاتورة الشراء بعد الإرجاع");
+                    }
+
+                    // 4️⃣ تسجيل الحركة المالية في الصندوق فقط للمبلغ المسترد نقداً
+                    if (cashRefundAmount > 0)
+                    {
+                        FinancialTransaction financial = new FinancialTransaction
+                        {
+                            TransactionDate = DateTime.Now,
+                            Amount = cashRefundAmount,
+                            ReferenceID = returnID,
+                            ReferenceTypeID = 6, // PurchaseReturn
+                            CreatedByUserID = purchaseReturn.CreatedByUserID,
+                            FinancialTransactionTypeID = 9, // PurchaseReturn
+                            Notes = $"مرتجع مشتريات لفاتورة #{invoice.InvoiceNumber}",
+                            CashBoxID = purchaseReturn.CashBoxID
+                        };
+
+                        var finResult = financialService.CreateFinancialTransaction(financial, connection, transaction);
+                        if (!finResult.Success)
+                            throw new Exception(finResult.Message);
+                    }
+
+                    // 5️⃣ سجل التدقيق Audit
                     AuditLogService auditService = new AuditLogService();
-
                     AuditLog log = new AuditLog
                     {
                         TableName = "PurchaseReturns",
                         RecordID = returnID,
                         ActionType = "Insert",
                         OldValue = null,
-                        NewValue = $"إرجاع شراء للفاتورة #{invoice.PurchaseInvoiceID} بقيمة {purchaseReturn.TotalReturnAmount}",
+                        NewValue = $"إرجاع شراء للفاتورة #{invoice.InvoiceNumber} بقيمة {totalAmount:N0} (خصم دين: {debtReduction:N0} | مسترد نقدي: {cashRefundAmount:N0})",
                         ActionDate = DateTime.Now,
                         PerformedByUserID = purchaseReturn.CreatedByUserID
                     };
 
                     var auditResult = auditService.CreateAuditLog(log, connection, transaction);
-
                     if (!auditResult.Success)
                         throw new Exception(auditResult.Message);
-                    // ===== 4. Commit =====
-                    transaction.Commit();
 
-                    return OperationResult.Ok("تمت عملية إرجاع المشتريات بنجاح");
+                    transaction.Commit();
+                    return OperationResult.Ok("تمت عملية إرجاع المشتريات وتسوية الحساب بنجاح ✅");
                 }
                 catch (Exception ex)
                 {
                     transaction.Rollback();
-                    return OperationResult.Fail(ex.Message);
+                    return OperationResult.Fail("فشل تنفيذ المرتجع: " + ex.Message);
                 }
             }
         }
-    }
+        }
 }

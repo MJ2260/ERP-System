@@ -227,9 +227,9 @@
             this.lblRefundAmount.ForeColor = System.Drawing.Color.White;
             this.lblRefundAmount.Location = new System.Drawing.Point(41, 30);
             this.lblRefundAmount.Name = "lblRefundAmount";
-            this.lblRefundAmount.Size = new System.Drawing.Size(136, 43);
+            this.lblRefundAmount.Size = new System.Drawing.Size(32, 43);
             this.lblRefundAmount.TabIndex = 3;
-            this.lblRefundAmount.Text = "125000000";
+            this.lblRefundAmount.Text = "0";
             // 
             // label2
             // 

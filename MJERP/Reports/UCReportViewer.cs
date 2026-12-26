@@ -5665,30 +5665,22 @@ sId,
 
         private void button3_Click(object sender, EventArgs e)
         {
-            ReportExportHelper
-        .ExportToExcel(
-
-        dgvReports,
-
-        cmbReportFilter
-        .Text
-    );
+            string reportTitle = string.IsNullOrWhiteSpace(cmbReportFilter.Text) ? "تقرير" : cmbReportFilter.Text;
+            ReportExportHelper.ExportToExcel(dgvReports, reportTitle);
         }
 
         private void button2_Click(object sender, EventArgs e)
         {
-            ReportExportHelper
-       .ExportToPdf(
-           dgvReports
-       );
+            string reportTitle = string.IsNullOrWhiteSpace(cmbReportFilter.Text) ? "تقرير" : cmbReportFilter.Text;
+            ReportExportHelper.ExportToPdf(dgvReports, reportTitle);
         }
 
         private void button1_Click(object sender, EventArgs e)
         {
-            ReportExportHelper
-       .PrintDataGridView(
-           dgvReports);
+            string reportTitle = string.IsNullOrWhiteSpace(cmbReportFilter.Text) ? "تقرير" : cmbReportFilter.Text;
+            ReportExportHelper.PrintDataGridView(dgvReports, reportTitle);
         }
+    
     }
     
 }

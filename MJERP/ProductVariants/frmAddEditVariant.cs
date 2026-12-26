@@ -57,8 +57,12 @@ namespace MJERP.ProductVariants
                     txtsku.Text = _variant.SKU;
 
                 // 2. جلب كل الباركودات والوحدات المرتبطة بهذا الـ VariantID من السيرفر
-                // (تنويه: يفضل يكون عندك ميثود بالـ Service تجيب الباركودات بـ لستة)
                 LBarcode = VariantBarcodesService.GetBarcodesByVariant(_variant.VariantID) ?? new List<VariantBarcode>();
+
+                // 3. جلب الأسعار والكميات الحالية للوحدات
+                var allProducts = ProductsService.GetProducts(null)
+                    .Where(x => x.VariantID == _variant.VariantID)
+                    .ToList();
 
                 dataGridView1.Rows.Clear();
                 foreach (var b in LBarcode)
@@ -67,13 +71,13 @@ namespace MJERP.ProductVariants
                     var row = dataGridView1.Rows[rowIndex];
 
                     var unit = UnitsService.GetUnitByID(b.UnitID);
+                    var existingInfo = allProducts.FirstOrDefault(x => x.UnitID == b.UnitID);
+
                     row.Cells["Unit"].Value = unit != null ? unit.UnitName : "";
                     row.Cells["Barcode"].Value = b.Barcode;
-
-                    // تعبئة افتراضية للأسعار والكميات بوضع التعديل حتى لا تضرب كراش
-                    row.Cells["Quantity"].Value = DBNull.Value;
-                    row.Cells["BuyPrice"].Value = DBNull.Value;
-                    row.Cells["SellPrice"].Value = DBNull.Value;
+                    row.Cells["Quantity"].Value = existingInfo != null ? existingInfo.Quantity : 0;
+                    row.Cells["BuyPrice"].Value = existingInfo != null ? existingInfo.PurchasePrice : 0;
+                    row.Cells["SellPrice"].Value = existingInfo != null ? existingInfo.SalePrice : 0;
                 }
             }
 
@@ -82,18 +86,37 @@ namespace MJERP.ProductVariants
 
         private void ApplyGridMode()
         {
-            bool isOpeningStock = chkDetails.Checked;
+            bool isOpeningStock = (_Mode == enMode.Add && chkDetails.Checked);
+            bool showPrices = (_Mode == enMode.Edit || chkDetails.Checked);
 
             dataGridView1.Columns["Barcode"].Visible = true;
             dataGridView1.Columns["Unit"].Visible = true;
 
-            // تظهر فقط إذا مخزون افتتاحي (بالإضافة فقط)
-            dataGridView1.Columns["BuyPrice"].Visible = isOpeningStock;
-            dataGridView1.Columns["SellPrice"].Visible = isOpeningStock;
-            dataGridView1.Columns["Quantity"].Visible = isOpeningStock;
+            dataGridView1.Columns["BuyPrice"].Visible = showPrices;
+            dataGridView1.Columns["SellPrice"].Visible = showPrices;
+            dataGridView1.Columns["Quantity"].Visible = showPrices;
+
+            // 🔒 بوضع التعديل الكمية للعرض فقط (تعديل الكمية يتم من شاشة الجرد)
+            dataGridView1.Columns["Quantity"].ReadOnly = (_Mode == enMode.Edit);
+
+            if (showPrices)
+            {
+                foreach (DataGridViewRow row in dataGridView1.Rows)
+                {
+                    if (row.IsNewRow) continue;
+                    if (row.Cells["Quantity"].Value == null || row.Cells["Quantity"].Value == DBNull.Value)
+                        row.Cells["Quantity"].Value = 0;
+                    if (row.Cells["BuyPrice"].Value == null || row.Cells["BuyPrice"].Value == DBNull.Value)
+                        row.Cells["BuyPrice"].Value = 0;
+                    if (row.Cells["SellPrice"].Value == null || row.Cells["SellPrice"].Value == DBNull.Value)
+                        row.Cells["SellPrice"].Value = 0;
+                }
+            }
 
             button1.Text = isOpeningStock ? "حفظ وإضافة للمخزون" : "حفظ المنتج";
         }
+
+      
 
         private void SelectCategoryByID(int categoryId)
         {
@@ -218,7 +241,7 @@ namespace MJERP.ProductVariants
                 UnitID = selectedUnit.UnitID
             });
 
-            if (chkDetails.Checked)
+            if (chkDetails.Checked || _Mode == enMode.Edit)
             {
                 newRow.Cells["Quantity"].Value = 0;
                 newRow.Cells["BuyPrice"].Value = 0;
@@ -294,8 +317,8 @@ namespace MJERP.ProductVariants
             }
             else
             {
+                var result = service.UpdateVariant(variant, LBarcode, dataGridView1);
                 // بوضع التعديل نرسل اللستة الجديدة كاملة للسيرفر حتى يمسح القديم وينزل الجديد
-                var result = service.UpdateVariant(variant, LBarcode);
 
                 if (!result.Success)
                 {

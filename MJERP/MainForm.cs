@@ -198,24 +198,12 @@ namespace MJERP
 
         private void btnmain_Click(object sender, EventArgs e)
         {
-            UCDashboard uc = new UCDashboard(); // اسم اليوزر كنترول مالك
-
-            uc.Dock = DockStyle.Fill; // ياخذ كل المساحة
-
-            MainPanel.Controls.Clear(); // تنظيف
-
-            MainPanel.Controls.Add(uc); // إضافة اليوزر كنترول
+            LoadUserControl(new UCDashboard());
         }
 
         private void btnsales_Click(object sender, EventArgs e)
         {
-            USPOS uc = new USPOS(this); // اسم اليوزر كنترول مالك
-
-            uc.Dock = DockStyle.Fill; // ياخذ كل المساحة
-
-            MainPanel.Controls.Clear(); // تنظيف
-
-            MainPanel.Controls.Add(uc); // إضافة اليوزر كنترول
+            LoadUserControl(new USPOS(this));
         }
 
         private void DateTimeTimer_Tick(object sender, EventArgs e)
@@ -226,81 +214,39 @@ namespace MJERP
 
         private void btnproduct_Click(object sender, EventArgs e)
         {
-            UCProducts_Variants uc = new UCProducts_Variants(); // اسم اليوزر كنترول مالك
-
-            uc.Dock = DockStyle.Fill; // ياخذ كل المساحة
-
-            MainPanel.Controls.Clear(); // تنظيف
-
-            MainPanel.Controls.Add(uc); // إضافة اليوزر كنترول
+            LoadUserControl(new UCProducts_Variants());
         }
 
         private void btnpurchase_Click(object sender, EventArgs e)
         {
-            UCPurchaseDashBoard uc = new UCPurchaseDashBoard(this); // اسم اليوزر كنترول مالك
-
-            uc.Dock = DockStyle.Fill; // ياخذ كل المساحة
-
-            MainPanel.Controls.Clear(); // تنظيف
-
-            MainPanel.Controls.Add(uc); // إضافة اليوزر كنترول
+            LoadUserControl(new UCPurchaseDashBoard(this));
 
         }
 
         private void btnwarehouses_Click(object sender, EventArgs e)
         {
-            UCWareHouse uc = new UCWareHouse(this); // اسم اليوزر كنترول مالك
-
-            uc.Dock = DockStyle.Fill; // ياخذ كل المساحة
-
-            MainPanel.Controls.Clear(); // تنظيف
-
-            MainPanel.Controls.Add(uc); // إضافة اليوزر كنترول
+            LoadUserControl(new UCWareHouse(this));
         }
 
         private void btnfinan_Click(object sender, EventArgs e)
         {
-            UCFinancial uc = new UCFinancial(this); // اسم اليوزر كنترول مالك
-
-            uc.Dock = DockStyle.Fill; // ياخذ كل المساحة
-
-            MainPanel.Controls.Clear(); // تنظيف
-
-            MainPanel.Controls.Add(uc); // إضافة اليوزر كنترول
+            LoadUserControl(new UCFinancial(this));
         }
 
         private void btncustomer_Click(object sender, EventArgs e)
         {
-            UCCustomer uc = new UCCustomer(); // اسم اليوزر كنترول مالك
-
-            uc.Dock = DockStyle.Fill; // ياخذ كل المساحة
-
-            MainPanel.Controls.Clear(); // تنظيف
-
-            MainPanel.Controls.Add(uc); // إضافة اليوزر كنترول
+            LoadUserControl(new UCCustomer());
 
         }
 
         private void btnsup_Click(object sender, EventArgs e)
         {
-            UCSuppliers uc = new UCSuppliers(); // اسم اليوزر كنترول مالك
-
-            uc.Dock = DockStyle.Fill; // ياخذ كل المساحة
-
-            MainPanel.Controls.Clear(); // تنظيف
-
-            MainPanel.Controls.Add(uc); // إضافة اليوزر كنترول
+            LoadUserControl(new UCSuppliers());
         }
 
         private void btnReport_Click(object sender, EventArgs e)
         {
-            UCReports uc = new UCReports(this); // اسم اليوزر كنترول مالك
-
-            uc.Dock = DockStyle.Fill; // ياخذ كل المساحة
-
-            MainPanel.Controls.Clear(); // تنظيف
-
-            MainPanel.Controls.Add(uc); // إضافة اليوزر كنترول
+            LoadUserControl(new UCReports(this));
         }
 
 
@@ -311,27 +257,50 @@ button1_ClickAi(
     EventArgs e
 )
         {
-            UCAI uc = new UCAI(); // اسم اليوزر كنترول مالك
-
-            uc.Dock = DockStyle.Fill; // ياخذ كل المساحة
-
-            MainPanel.Controls.Clear(); // تنظيف
-
-            MainPanel.Controls.Add(uc); // إضافة اليوزر كنترول
+            LoadUserControl(new UCAI());
         }
 
         private void btnsystem_Click(object sender, EventArgs e)
         {
 
-            UCSystem uc = new UCSystem(this); // اسم اليوزر كنترول مالك
-
-            uc.Dock = DockStyle.Fill; // ياخذ كل المساحة
-
-            MainPanel.Controls.Clear(); // تنظيف
-
-            MainPanel.Controls.Add(uc); // إضافة اليوزر كنترول
+            LoadUserControl(new UCSystem(this));
 
 
+        }
+
+  
+        private void button1_Click_1(object sender, EventArgs e)
+        {
+            DialogResult result = MessageBox.Show(
+    "هل أنت متأكد من تسجيل الخروج؟",
+    "تسجيل الخروج",
+    MessageBoxButtons.YesNo,
+    MessageBoxIcon.Question
+);
+
+            if (result == DialogResult.Yes)
+            {
+                _frLogin.Show();
+                this.Close();
+            }
+        }
+
+        private void LoadUserControl(UserControl uc)
+        {
+            // إذا كانت نفس الشاشة مفتوحة حالياً، لا تعيد تحميلها
+            if (MainPanel.Controls.Count > 0 && MainPanel.Controls[0].GetType() == uc.GetType())
+            {
+                uc.Dispose();
+                return;
+            }
+
+            foreach (Control ctrl in MainPanel.Controls)
+            {
+                ctrl.Dispose();
+            }
+            MainPanel.Controls.Clear();
+            uc.Dock = DockStyle.Fill;
+            MainPanel.Controls.Add(uc);
         }
     }
 }

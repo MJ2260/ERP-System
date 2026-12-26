@@ -140,6 +140,7 @@ namespace MJERP.Customers
             frmAddUpdateCustomer frmAddUpdateCustomer = new frmAddUpdateCustomer();
             frmAddUpdateCustomer.ShowDialog();
             LoadCustomers();
+            RefreshCards();
         }
         private void RefreshCards()
         {
@@ -192,9 +193,18 @@ namespace MJERP.Customers
         }
         private void Edit(object sender, EventArgs e)
         {
-            frmAddUpdateCustomer frmAddUpdateCustomer = new frmAddUpdateCustomer((int)dgvCustomers.CurrentRow.Cells[5].Value);
+            if (dgvCustomers.CurrentRow == null)
+            {
+                MessageBox.Show("يرجى اختيار عميل من الجدول أولاً", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            int customerID = Convert.ToInt32(dgvCustomers.CurrentRow.Cells["CustomerID"].Value);
+
+            frmAddUpdateCustomer frmAddUpdateCustomer = new frmAddUpdateCustomer(customerID);
             frmAddUpdateCustomer.ShowDialog();
             LoadCustomers();
+            RefreshCards();
         }
     }
 }

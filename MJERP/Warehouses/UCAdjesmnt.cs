@@ -112,12 +112,14 @@ namespace MJERP.Warehouses
                             "CurrentStock"
                         ].Value);
 
-                decimal actualQty =
-                    Convert.ToDecimal(
-                        row.Cells[
-                            "QuantityDifference"
-                        ].Value);
+               
+                decimal actualQty = Convert.ToDecimal(row.Cells["QuantityDifference"].Value);
 
+                if (actualQty < 0)
+                {
+                    MessageBox.Show("لا يمكن أن تكون الكمية الفعلية بالسالب");
+                    return;
+                }
                 // الفرق الحقيقي
                 decimal difference =
                     actualQty - currentQty;
@@ -214,17 +216,9 @@ namespace MJERP.Warehouses
     == item.UnitID
 )
                 {
-                    int qty =
-                        Convert.ToInt32(
-                            row.Cells[
-                                "QuantityDifference"
-                            ].Value);
-
+                    decimal qty = Convert.ToDecimal(row.Cells["QuantityDifference"].Value);
                     qty++;
-
-                    row.Cells[
-                        "QuantityDifference"
-                    ].Value = qty;
+                    row.Cells["QuantityDifference"].Value = qty;
 
                     return;
                 }
@@ -255,13 +249,16 @@ item.CurrentStock,
 
         private void Back(object sender, EventArgs e)
         {
-            UCTrnsferBWareHouse uc = new UCTrnsferBWareHouse(mainForm); // اسم اليوزر كنترول مالك
+            UCWareHouse uc = new UCWareHouse(mainForm);
+            uc.Dock = DockStyle.Fill;
+            mainForm.MainPanel.Controls.Clear();
+            mainForm.MainPanel.Controls.Add(uc);
 
-            uc.Dock = DockStyle.Fill; // ياخذ كل المساحة
+        }
 
-            mainForm.MainPanel.Controls.Clear(); // تنظيف
-
-            mainForm.MainPanel.Controls.Add(uc); // إضافة اليوزر كنترول
+        private void comboWarehouses_SelectionChangeCommitted(object sender, EventArgs e)
+        {
+            dgv.Rows.Clear();
         }
     }
 }

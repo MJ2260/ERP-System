@@ -403,6 +403,7 @@ namespace MJERP.Sales
 
             SalesInvoicesService salesInvoicesService = new SalesInvoicesService();
 
+            //invoice.CustomerID = (comboPaymentType.SelectedIndex == 1) ? _CustomerId : 0;
             invoice.CustomerID = comboPaymentType.SelectedIndex == 1 ? _CustomerId : 1;
             invoice.BranchID = Session.CurrentUser.BranchID;
             invoice.CreatedByUserID = Session.CurrentUser.UserID;
@@ -677,7 +678,8 @@ namespace MJERP.Sales
 
             SalesInvoicesService salesInvoicesService = new SalesInvoicesService();
 
-            invoice.CustomerID = comboPaymentType.SelectedIndex == 1 ? _CustomerId : 1;
+            invoice.CustomerID = (comboPaymentType.SelectedIndex == 1) ? _CustomerId : 1;
+            // invoice.CustomerID = comboPaymentType.SelectedIndex == 1 ? _CustomerId : 1;
             invoice.BranchID = Session.CurrentUser.BranchID;
             invoice.CreatedByUserID = Session.CurrentUser.UserID;
             var warehouse = (WarehouseDTO)comboWarehouses.SelectedItem;

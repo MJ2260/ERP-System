@@ -1,14 +1,23 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace MJERPDataLayer
 {
     public class clsDataSettings
     {
-        public static string ConnectionString = $"Server=.;Database=MJERP;User Id=sa;Password=sa123456;";
 
+        private static string dbPath = System.IO.Path.Combine(
+          Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+          @"MJERP\MJERP_Test.mdf"
+      );
+
+
+        //// مسار الحفظ في ProgramData للعميل
+        //private static string dbPath = System.IO.Path.Combine(
+        //    Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+        //    @"MJERP\MJERP.mdf"
+        //);
+
+        // نص الاتصال الخاص بـ LocalDB
+        public static string ConnectionString = $@"Server=(localdb)\MSSQLLocalDB;AttachDbFilename={dbPath};Integrated Security=True;Connect Timeout=30;TrustServerCertificate=True;";
     }
 }

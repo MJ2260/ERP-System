@@ -98,14 +98,7 @@ namespace MJERP.Financial
 
                 decimal amount = 0;
 
-                if
-                (
-                    !decimal.TryParse
-                    (
-                        txtAmount.Text,
-                        out amount
-                    )
-                )
+                if (!decimal.TryParse(txtAmount.Text, out amount))
                 {
                     MessageBox.Show("المبلغ غير صالح");
                     return;
@@ -117,74 +110,53 @@ namespace MJERP.Financial
                     return;
                 }
 
-
-                if(amount > _Amount)
+                // 1️⃣ التأكد أن الزبون يملك رصيداً دائناً (سالب) لإرجاعه
+                if (_Amount >= 0)
                 {
-
-                    MessageBox.Show("لا يمكن دفع مبلغ اكبر من الدين");
+                    MessageBox.Show("هذا الزبون لا يملك رصيداً دائناً لإرجاعه!");
                     return;
+                }
 
+                // 2️⃣ التأكد أن المبلغ المدفوع لا يتجاوز مستحقات الزبون
+                if (amount > Math.Abs(_Amount))
+                {
+                    MessageBox.Show($"لا يمكن دفع مبلغ أكبر من مستحقات الزبون ({Math.Abs(_Amount):N0})!");
+                    return;
                 }
 
                 var CashBox = (CashBox)comboBox1.SelectedItem;
                 if (CashBox.CashBoxID != 0)
                 {
-                    if (amount > CashBoxesService.GetCashBoxBalance(CashBox.CashBoxID).CurrentBalance)
+                    var boxBalance = CashBoxesService.GetCashBoxBalance(CashBox.CashBoxID);
+                    if (amount > boxBalance.CurrentBalance)
                     {
-                        MessageBox.Show("لا توجد سيولة كافيه في هذا الصندوق " + CashBoxesService.GetCashBoxBalance(CashBox.CashBoxID).CashBoxName);
+                        MessageBox.Show("لا توجد سيولة كافية في هذا الصندوق: " + boxBalance.CashBoxName);
                         return;
                     }
                 }
 
-                FinancialTransaction transaction =
-                    new FinancialTransaction();
+                FinancialTransaction transaction = new FinancialTransaction
+                {
+                    CustomerID = _CustomerID,
+                    CashBoxID = CashBox.CashBoxID,
+                    Amount = amount,
+                    TransactionDate = DateTime.Now,
 
-                transaction.CustomerID =
-                    _CustomerID;
+                    // 🔥 Refund To Customer
+                    FinancialTransactionTypeID = 11,
+                    ReferenceID = null,
+                    ReferenceTypeID = null,
+                    CreatedByUserID = Session.CurrentUser.UserID,
+                    Notes = txtNotes.Text.Trim()
+                };
 
-                transaction.CashBoxID =
-                    Convert.ToInt32
-                    (
-                        comboBox1.SelectedValue
-                    );
-
-                transaction.Amount =
-                    amount;
-
-                transaction.TransactionDate =
-                    DateTime.Now;
-
-                // 🔥 Refund To Customer
-
-                transaction.FinancialTransactionTypeID = 11;
-
-                transaction.ReferenceID = null;
-
-                transaction.ReferenceTypeID = null;
-
-                transaction.CreatedByUserID =
-                    Session.CurrentUser.UserID;
-
-                transaction.Notes =
-                    txtNotes.Text.Trim();
-
-                FinancialTransactionsService service =
-                    new FinancialTransactionsService();
-
-                var result =
-                    service
-                    .CreateReturnPaymentToCustomer
-                    (
-                        transaction
-                    );
+                FinancialTransactionsService service = new FinancialTransactionsService();
+                var result = service.CreateReturnPaymentToCustomer(transaction);
 
                 if (result.Success)
                 {
                     MessageBox.Show(result.Message);
-
-                    this.DialogResult =
-                        DialogResult.OK;
-
+                    this.DialogResult = DialogResult.OK;
                     this.Close();
                 }
                 else

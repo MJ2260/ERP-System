@@ -16,8 +16,10 @@ namespace MJERPBusinessLayer.Financial_Engine
             if (dto == null)
                 return OperationResult.Fail("بيانات الدفع غير صالحة");
 
+            if (dto.CashBoxID <= 0)
+                return OperationResult.Fail("لا يمكن استلام دفعة نقدية على صندوق الدين");
 
-              if (dto.Amount <= 0)
+            if (dto.Amount <= 0)
                 return OperationResult.Fail("يجب أن يكون مبلغ الدفع أكبر من صفر");
 
             using (SqlConnection connection = new SqlConnection(clsDataSettings.ConnectionString))

@@ -83,60 +83,38 @@ namespace MJERP.Warehouses
         {
             bool found = false;
 
-            foreach (DataGridViewRow row
-                     in dgv.Rows)
+            foreach (DataGridViewRow row in dgv.Rows)
             {
-                if (row.Cells["colBarcode"]
-                    .Value?.ToString()
-                    == item.Barcode)
+                if (row.Cells["colBarcode"].Value?.ToString() == item.Barcode)
                 {
-                    decimal qty =
-                        Convert.ToDecimal(
-                            row.Cells["colQuantity"]
-                            .Value);
-
+                    decimal qty = Convert.ToDecimal(row.Cells["colQuantity"].Value);
                     qty++;
-
-                    row.Cells["colQuantity"]
-                        .Value = qty;
-
-                   
+                    row.Cells["colQuantity"].Value = qty;
 
                     found = true;
-
                     break;
                 }
             }
 
             if (!found)
             {
-                int rowIndex =
-                    dgv.Rows.Add(
-                        item.VariantID,
-                        item.Barcode,
-                        item.ProductVName,
-                        1
-                    );
+                int rowIndex = dgv.Rows.Add(
+                    item.VariantID,
+                    item.Barcode,
+                    item.ProductVName,
+                    1
+                );
 
-                var row =
-                    dgv.Rows[rowIndex];
+                var row = dgv.Rows[rowIndex];
+
+                // ✅ حفظ معرف الوحدة الفعلي الخاص بالباركود (كرتون أو قطعة)
+                row.Tag = item.UnitID;
 
                 // 🎨 تنسيق الكمية
-
-                DataGridViewCell qtyCell =
-                    row.Cells["colQuantity"];
-
-                qtyCell.Style.BackColor =
-                    Color.FromArgb(254, 249, 195);
-
-                qtyCell.Style.ForeColor =
-                    Color.DarkOrange;
-
-                qtyCell.Style.Font =
-                    new Font(
-                        dgv.Font,
-                        FontStyle.Bold
-                    );
+                DataGridViewCell qtyCell = row.Cells["colQuantity"];
+                qtyCell.Style.BackColor = Color.FromArgb(254, 249, 195);
+                qtyCell.Style.ForeColor = Color.DarkOrange;
+                qtyCell.Style.Font = new Font(dgv.Font, FontStyle.Bold);
             }
         }
 
@@ -147,135 +125,86 @@ namespace MJERP.Warehouses
         {
             try
             {
-                // ✅ تحقق من المخازن
-
                 if (comboFromWarehouses.SelectedItem == null)
                 {
-                    MessageBox.Show(
-                        "اختر المخزن المصدر");
+                    MessageBox.Show("اختر المخزن المصدر");
                     return;
                 }
 
                 if (comboToWarehouses.SelectedItem == null)
                 {
-                    MessageBox.Show(
-                        "اختر المخزن الهدف");
+                    MessageBox.Show("اختر المخزن الهدف");
                     return;
                 }
 
-                int fromWarehouseID =((WarehouseDTO)comboFromWarehouses.SelectedItem).WarehouseID;
-
+                int fromWarehouseID = ((WarehouseDTO)comboFromWarehouses.SelectedItem).WarehouseID;
                 int toWarehouseID = ((WarehouseDTO)comboToWarehouses.SelectedItem).WarehouseID;
 
-                if (fromWarehouseID ==
-                    toWarehouseID)
+                if (fromWarehouseID == toWarehouseID)
                 {
-                    MessageBox.Show(
-                        "لا يمكن التحويل لنفس المخزن");
+                    MessageBox.Show("لا يمكن التحويل لنفس المخزن");
                     return;
                 }
-
-                // ✅ تحقق من المنتجات
 
                 if (dgv.Rows.Count == 0)
                 {
-                    MessageBox.Show(
-                        "لا توجد منتجات");
+                    MessageBox.Show("لا توجد منتجات");
                     return;
                 }
 
-                // ✅ إنشاء التحويل
+                StockTransfer transfer = new StockTransfer
+                {
+                    FromWarehouseID = fromWarehouseID,
+                    ToWarehouseID = toWarehouseID,
+                    TransferDate = DateTime.Now,
+                    Notes = textBox1.Text.Trim(),
+                    CreatedByUserID = Session.CurrentUser.UserID,
+                    Items = new List<StockTransferItem>()
+                };
 
-                StockTransfer transfer =
-                    new StockTransfer();
-
-                transfer.FromWarehouseID =
-                    fromWarehouseID;
-
-                transfer.ToWarehouseID =
-                    toWarehouseID;
-
-                transfer.TransferDate =
-                    DateTime.Now;
-
-                transfer.Notes =
-                    textBox1.Text.Trim();
-
-                transfer.CreatedByUserID =
-                    Session.CurrentUser.UserID;
-
-              
-
-                transfer.Items =
-                    new List<StockTransferItem>();
-
-                // ✅ العناصر
-
-                foreach (DataGridViewRow row
-                         in dgv.Rows)
+                foreach (DataGridViewRow row in dgv.Rows)
                 {
                     if (row.IsNewRow)
                         continue;
 
-                    decimal qty =
-                        Convert.ToDecimal(
-                            row.Cells["colQuantity"]
-                            .Value);
-
+                    decimal qty = Convert.ToDecimal(row.Cells["colQuantity"].Value);
                     if (qty <= 0)
                     {
-                        MessageBox.Show(
-                            "الكمية غير صحيحة");
+                        MessageBox.Show("الكمية غير صحيحة");
                         return;
                     }
 
-                    int VarId = Convert.ToInt32(
-                                row.Cells["colVariantID"]
-                                .Value);
-                    int UNITID = ProductVariantsService.GetVariantByIDin(VarId).UnitID;
-                    MessageBox.Show(UNITID.ToString());
-                    transfer.Items.Add(
-                        new StockTransferItem
-                        {
-                            VariantID =
-                            Convert.ToInt32(
-                                row.Cells["colVariantID"]
-                                .Value),
-                            UnitId = ProductVariantsService.GetVariantByIDin(VarId).UnitID,
-                       
+                    int varId = Convert.ToInt32(row.Cells["colVariantID"].Value);
 
-                            Quantity = qty
-                        });
+                    // ✅ قراءة الوحدة الفعلية للباركود من Tag (مع Fallback للوحدة الافتراضية فقط إذا كانت null)
+                    int unitId = row.Tag != null
+                        ? Convert.ToInt32(row.Tag)
+                        : ProductVariantsService.GetVariantByIDin(varId).UnitID;
+
+                    transfer.Items.Add(new StockTransferItem
+                    {
+                        VariantID = varId,
+                        UnitId = unitId,
+                        Quantity = qty
+                    });
                 }
 
-                // ✅ الحفظ
-
-                StockTransfersService service =
-                    new StockTransfersService();
-
-                var result =
-                    service.CreateTransfer(
-                        transfer);
-
-                // ✅ النتيجة
+                StockTransfersService service = new StockTransfersService();
+                var result = service.CreateTransfer(transfer);
 
                 MessageBox.Show(result.Message);
 
                 if (result.Success)
                 {
                     dgv.Rows.Clear();
-
                     txtBarcode.Clear();
-
                     textBox1.Clear();
-
                     txtBarcode.Focus();
                 }
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
-                    "خطأ: " + ex.Message);
+                MessageBox.Show("خطأ: " + ex.Message);
             }
         }
         private void txtSearch_KeyDown(object sender, KeyEventArgs e)

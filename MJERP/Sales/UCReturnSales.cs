@@ -11,6 +11,7 @@ using Entities;
 using MJERPBusinessLayer.Core;
 using MJERPBusinessLayer.Financial_Engine;
 using MJERPBusinessLayer.Inventory_Engine;
+using MJERPBusinessLayer.Product_Engine;
 using MJERPBusinessLayer.Returns_Engins.SalesReturns_Engin;
 using MJERPBusinessLayer.Sales_Engine;
 using Shared.DTOs;
@@ -65,7 +66,12 @@ namespace MJERP.Sales
                 int rowIndex = dgvReturn.Rows.Add();
                 var row = dgvReturn.Rows[rowIndex];
 
-                row.Cells["ProductName"].Value = item.ProductName;
+                // ✅ جلب اسم الوحدة وإضافته بين قوسين يم اسم المنتج
+                string unitName = UnitsService.GetUnitByID(item.UnitID)?.UnitName;
+                row.Cells["ProductName"].Value = string.IsNullOrWhiteSpace(unitName)
+                    ? item.ProductName
+                    : $"{item.ProductName} ({unitName})";
+
                 row.Cells["SoldQuantity"].Value = item.SoldQuantity;
                 row.Cells["ReturnedQuantity"].Value = item.ReturnedQuantity;
                 row.Cells["RemainingQuantity"].Value = item.RemainingQuantity;
@@ -88,9 +94,9 @@ namespace MJERP.Sales
                 dgvReturn.Columns["RemainingQuantity"].DefaultCellStyle.Format = "N2";
                 dgvReturn.Columns["ReturnQuantity"].DefaultCellStyle.Format = "N2";
                 dgvReturn.Columns["TotalAmount"].DefaultCellStyle.Format = "N2";
-
             }
         }
+     
         private void CalculateTotalPrice()
         {
             if(_SaleInvoic.PaymentTypeID == 2)
@@ -328,6 +334,9 @@ namespace MJERP.Sales
             }
             int selectedCashBoxId = Convert.ToInt32(cbRefundCashBox.SelectedValue);
 
+            // مهم جداً: اعتماد أي تعديل معلق داخل الجريد (مثل اختيار الكومبو بوكس) قبل القراءة
+            dgvReturn.EndEdit();
+
             List<SalesReturnItem> items = new List<SalesReturnItem>();
             decimal totalReturnAmount = 0;
 
@@ -354,8 +363,26 @@ namespace MJERP.Sales
 
                 totalReturnAmount += totalPriceRow;
 
-                string conditionArabic = row.Cells["ConditionStatus"].Value?.ToString();
-                string conditionEnglish = (conditionArabic == "متضرر") ? "Damaged" : "Good";
+                // قراءة حالة المادة من النص الظاهر بالكومبو بوكس
+                string conditionArabic = row.Cells["ConditionStatus"].FormattedValue?.ToString()?.Trim();
+                bool isDamaged = (conditionArabic == "متضرر");
+                string conditionEnglish = isDamaged ? "Damaged" : "Good";
+
+                // تحديد نوع الضرر حسب الحالة
+                int? adjustmentTypeId = null;
+
+                if (isDamaged)
+                {
+                    object adjVal = row.Cells["AdjustmentType"].Value;
+
+                    if (adjVal == null || adjVal == DBNull.Value || !int.TryParse(adjVal.ToString(), out int parsedAdjId) || parsedAdjId <= 0)
+                    {
+                        MessageBox.Show($"الرجاء اختيار نوع الضرر للمنتج ({row.Cells["ProductName"].Value})!", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+
+                    adjustmentTypeId = parsedAdjId;
+                }
 
                 items.Add(new SalesReturnItem
                 {
@@ -365,7 +392,8 @@ namespace MJERP.Sales
                     Quantity = qty,
                     UnitPrice = unitPriceNet,
                     TotalPrice = totalPriceRow,
-                    ConditionStatus = conditionEnglish
+                    ConditionStatus = conditionEnglish,
+                    AdjustmentTypeID = adjustmentTypeId
                 });
             }
 
@@ -380,13 +408,10 @@ namespace MJERP.Sales
 
             if (_SaleInvoic.PaymentTypeID == 1 || _SaleInvoic.PaymentTypeID == 3) // 🟢 الفاتورة الأصلية كانت نقدي
             {
-                // الفلوس تطلع من الكاش بوكس الفوق اللي اختاره المستخدم
                 finalCashBoxId = selectedCashBoxId;
             }
             else // 🟡 الفاتورة الأصلية كانت آجل (دين)
             {
-                // بما إنها دين، الفلوس ما تطلع كاش، وإنما السيرفيس راح يقلل من دين الزبون
-                // نرسل الصندوق 0 أو تخليه نفس الاختيار الفوق إذا السيرفيس مالتك مصمم يثبت رقم الصندوق كـ مرجع فقط
                 finalCashBoxId = 0;
             }
 
@@ -401,7 +426,7 @@ namespace MJERP.Sales
                 TotalReturnAmount = totalReturnAmount,
                 Notes = txtNotes.Text,
                 CreatedByUserID = Session.CurrentUser.UserID,
-                CashBox = finalCashBoxId, // ينرسل الـ ID المختار إذا كاش، أو 0 إذا آجل ليتم خصم الدين بالـ Backend
+                CashBox = finalCashBoxId,
                 Items = items
             };
 
@@ -418,7 +443,7 @@ namespace MJERP.Sales
             {
                 MessageBox.Show($"فشلت العملية: {result.Message}", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
-        
+
         }
         private void UpdateTotalRefundAmount()
         {

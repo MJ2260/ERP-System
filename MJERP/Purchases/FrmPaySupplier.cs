@@ -45,42 +45,51 @@ namespace MJERP.Purchases
 
         private void btnPay_Click(object sender, EventArgs e)
         {
-            decimal amount;
-
-            if (!decimal.TryParse(txtAmount.Text, out amount))
+            if (!decimal.TryParse(txtAmount.Text, out decimal amount) || amount <= 0)
             {
-                MessageBox.Show("أدخل مبلغ صحيح");
+                MessageBox.Show("أدخل مبلغاً صحيحاً أكبر من صفر", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                txtAmount.Focus();
                 return;
             }
 
             if (amount > _invoice.RemainingAmount)
             {
-                MessageBox.Show("المبلغ أكبر من المتبقي");
+                MessageBox.Show("المبلغ المدخل أكبر من المبلغ المتبقي للفاتورة", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            if (comboBox1.SelectedItem == null)
+            {
+                MessageBox.Show("يرجى اختيار الصندوق أولاً", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
             _invoice.CashBoxID = ((CashBox)comboBox1.SelectedItem).CashBoxID;
 
-            if (amount > CashBoxesService.GetCashBoxBalance(_invoice.CashBoxID).CurrentBalance)
+            var cashBox = CashBoxesService.GetCashBoxBalance(_invoice.CashBoxID);
+            if (cashBox == null)
             {
-                MessageBox.Show("لا توجد سيولة كافيه في هذا الصندوق " + CashBoxesService.GetCashBoxBalance(_invoice.CashBoxID).CashBoxName);
+                MessageBox.Show("الصندوق المحدد غير موجود", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 
-
-
+            if (amount > cashBox.CurrentBalance)
+            {
+                MessageBox.Show($"لا توجد سيولة كافية في صندوق ({cashBox.CashBoxName})!\nالرصيد المتاح: {cashBox.CurrentBalance:N0}", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
 
             PurchaseInvoicesService service = new PurchaseInvoicesService();
             var result = service.PaySupplier(_invoice, amount);
 
             if (result.Success)
             {
-                MessageBox.Show("تم التسديد بنجاح");
+                MessageBox.Show("تم التسديد بنجاح ✅", "نجاح", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 this.Close();
             }
             else
             {
-                MessageBox.Show(result.Message);
+                MessageBox.Show(result.Message, "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 

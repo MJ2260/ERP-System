@@ -75,7 +75,7 @@ GetAdjustmentItemByBarcode(
 
          ReferenceID = adjustmentID,
          UnitID = item.UnitID,
-         ReferenceTypeID = 3,
+         ReferenceTypeID = 4,
          CreatedDate = DateTime.Now,
          CreatedByUserID =
              adjustment.CreatedByUserID
@@ -170,7 +170,7 @@ GetAdjustmentItemByBarcode(
                         ReferenceID =
         adjustmentID,
 
-                        ReferenceTypeID = 3,
+                        ReferenceTypeID = 4,
 
                         UnitID =
         item.UnitID,

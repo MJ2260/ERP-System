@@ -79,7 +79,7 @@ namespace MJERPBusinessLayer.Inventory_Engine
                             MovementTypeID = 3, // TransferOut
                             Quantity = item.Quantity,
                             ReferenceID = transferID,
-                            ReferenceTypeID = 2,
+                            ReferenceTypeID = 3,
                             CreatedDate = DateTime.Now,
                             CreatedByUserID = transfer.CreatedByUserID
                         };
@@ -111,7 +111,7 @@ namespace MJERPBusinessLayer.Inventory_Engine
                             MovementTypeID = 4, // TransferIn
                             Quantity = item.Quantity,
                             ReferenceID = transferID,
-                            ReferenceTypeID = 2,
+                            ReferenceTypeID = 3,
                             CreatedDate = DateTime.Now,
                             CreatedByUserID = transfer.CreatedByUserID
                         };

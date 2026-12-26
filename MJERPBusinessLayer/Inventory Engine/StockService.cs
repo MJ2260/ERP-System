@@ -176,9 +176,11 @@ namespace MJERPBusinessLayer.Inventory_Engine
         public OperationResult CreateDisassembly(int variantID, int fromUnitID, int toUnitID, decimal qty, decimal subItemsCount, int warehouseID, int userID, decimal? manualPurchasePrice = null, decimal? manualSalePrice = null)
         
             {
-            // 1. التحققات الأساسية من صحة البيانات (Validation)
             if (variantID <= 0 || fromUnitID <= 0 || toUnitID <= 0)
                 return OperationResult.Fail("بيانات الأصناف أو الوحدات غير صالحة");
+
+            if (fromUnitID == toUnitID)
+                return OperationResult.Fail("لا يمكن التفكيك إلى نفس الوحدة");
 
             if (qty <= 0)
                 return OperationResult.Fail("الكمية المراد تفكيكها يجب أن تكون أكبر من صفر");
@@ -194,10 +196,10 @@ namespace MJERPBusinessLayer.Inventory_Engine
             if (bigUnitStock == null || bigUnitStock.Quantity < qty)
                 return OperationResult.Fail("المخزون الحالي من الوحدة الكبيرة غير كافٍ لإتمام عملية التفكيك!");
 
-            // حساب الكمية الصافية الناتجة للقطع الصغيرة (مثلاً: 1 كونية * 50 كيلو = 50 كيلو)
+            // حساب الكمية الصافية الناتجة للقطع الصغيرة
             decimal addedSmallQty = qty * subItemsCount;
 
-            // 3. فتح اتصال مأمن بـ Transaction وحدة (Unit of Work)
+            // 3. فتح اتصال مأمن بـ Transaction وحدة
             using (SqlConnection connection = new SqlConnection(clsDataSettings.ConnectionString))
             {
                 connection.Open();
@@ -207,62 +209,53 @@ namespace MJERPBusinessLayer.Inventory_Engine
                 {
                     StockMovementsService movementService = new StockMovementsService();
 
-                    // =========================================================
-                    // الحركة (أ): خصم الوحدة الكبيرة (الكونية) - DisassemblyOut (12)
-                    // =========================================================
+                    // الحركة (أ): خصم الوحدة الكبيرة - DisassemblyOut (12)
                     StockMovement outMovement = new StockMovement
                     {
                         VariantID = variantID,
                         UnitID = fromUnitID,
                         WarehouseID = warehouseID,
-                        MovementTypeID = 12,     // 🔴 النوع الجديد (DisassemblyOut) اللي يعطي اتجاه ضرب -1
-                        Quantity = qty,          // الكمية المراد كسرها (مثلاً: 1 كونية)
-                        ReferenceID = null,         // حركات داخلية بدون فاتورة مالية
-                        ReferenceTypeID = 3,     // نوع المرجع: حركات مخزنية
-                        CreatedByUserID = userID
-                    };
-
-                    // أ: تسجيل السطر في جدول حركات المخزن
-                    var moveOutResult = movementService.CreateMovement(outMovement, connection, transaction);
-                    if (!moveOutResult.Success) throw new Exception(moveOutResult.Message);
-
-                    // ب: تعديل الكمية الفعلية بجدول الـ Stock (طرح الكونية)
-                    var stockOutResult = this.ApplyMovement(outMovement, connection, transaction);
-                    if (!stockOutResult.Success) throw new Exception(stockOutResult.Message);
-
-
-                    // =========================================================
-                    // الحركة (ب): إضافة الوحدة الصغيرة (الكيلو) - DisassemblyIn (13)
-                    // =========================================================
-                    StockMovement inMovement = new StockMovement
-                    {
-                        VariantID = variantID,
-                        UnitID = toUnitID,
-                        WarehouseID = warehouseID,
-                        MovementTypeID = 13,     // 🔴 النوع الجديد (DisassemblyIn) اللي يعطي اتجاه ضرب +1
-                        Quantity = addedSmallQty, // الكمية الناتجة بالكامل (مثلاً: 50 كيلو)
+                        MovementTypeID = 12,
+                        Quantity = qty,
                         ReferenceID = null,
                         ReferenceTypeID = 3,
                         CreatedByUserID = userID
                     };
 
-                    // أ: تسجيل السطر في جدول حركات المخزن
+                    var moveOutResult = movementService.CreateMovement(outMovement, connection, transaction);
+                    if (!moveOutResult.Success) throw new Exception(moveOutResult.Message);
+
+                    var stockOutResult = this.ApplyMovement(outMovement, connection, transaction);
+                    if (!stockOutResult.Success) throw new Exception(stockOutResult.Message);
+
+                    // الحركة (ب): إضافة الوحدة الصغيرة - DisassemblyIn (13)
+                    StockMovement inMovement = new StockMovement
+                    {
+                        VariantID = variantID,
+                        UnitID = toUnitID,
+                        WarehouseID = warehouseID,
+                        MovementTypeID = 13,
+                        Quantity = addedSmallQty,
+                        ReferenceID = null,
+                        ReferenceTypeID = 3,
+                        CreatedByUserID = userID
+                    };
+
                     var moveInResult = movementService.CreateMovement(inMovement, connection, transaction);
                     if (!moveInResult.Success) throw new Exception(moveInResult.Message);
 
-                    // ب: تعديل الكمية الفعلية بجدول الـ Stock (إضافة الكيلوات)
                     var stockInResult = this.ApplyMovement(inMovement, connection, transaction);
                     if (!stockInResult.Success) throw new Exception(stockInResult.Message);
 
+                    // تحديث أسعار الوحدة الصغيرة إذا تم تمريرها
+                    if (manualPurchasePrice.HasValue && manualSalePrice.HasValue)
+                    {
+                        VariantUnitPricesService service = new VariantUnitPricesService();
+                        var result = service.UpdatePriceIfChanged(variantID, toUnitID, manualPurchasePrice.Value, manualSalePrice.Value, userID, connection, transaction);
+                        if (!result.Success) throw new Exception(result.Message);
+                    }
 
-                    VariantUnitPricesService service = new VariantUnitPricesService();
-
-                    var result = service.UpdatePriceIfChanged(variantID, toUnitID, manualPurchasePrice.Value, manualSalePrice.Value, userID, connection, transaction);
-                    if (!result.Success) throw new Exception(moveInResult.Message);
-                    
-                    // =========================================================
-                    // الحركة (جـ): توثيق العملية بجدول الـ Audit Log للرقابة والتاريخ
-                    // =========================================================
+                    // الحركة (جـ): توثيق العملية بجدول الـ Audit Log
                     AuditLogService auditService = new AuditLogService();
                     AuditLog log = new AuditLog
                     {
@@ -275,18 +268,14 @@ namespace MJERPBusinessLayer.Inventory_Engine
                         PerformedByUserID = userID
                     };
 
-
-
                     var auditResult = auditService.CreateAuditLog(log, connection, transaction);
                     if (!auditResult.Success) throw new Exception(auditResult.Message);
 
-                    // 4. إذا وصلنا هنا بدون أي خطأ.. اعتمد وقفل الترانزاكشن صخرة 🔐
                     transaction.Commit();
-                    return OperationResult.Ok("تمت عملية تفكيك المخزون وتحديث الرفوف بنجاح صخرة 🚀");
+                    return OperationResult.Ok("تمت عملية تفكيك المخزون وتحديث الرفوف بنجاح 🚀");
                 }
                 catch (Exception ex)
                 {
-                    // لو ضرب أي سطر بالخطوات السابقة.. تراجع فوراً عن كل شيء وكأن شيئاً لم يكن
                     transaction.Rollback();
                     return OperationResult.Fail("فشل تنفيذ عملية التفكيك: " + ex.Message);
                 }

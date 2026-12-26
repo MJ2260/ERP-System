@@ -55,6 +55,22 @@ GetTopSupplierDebt()
                 return OperationResult.Fail("المستخدم غير موجود");
 
             supplier.SupplierName = supplier.SupplierName.Trim();
+            supplier.Phone = supplier.Phone?.Trim();
+            supplier.Address = supplier.Address?.Trim();
+            supplier.Notes = supplier.Notes?.Trim();
+
+            // 🔒 منع تكرار اسم المورد أو رقم هاتفه
+            var existingSuppliers = SuppliersDAL.GetAllSuppliers();
+            if (existingSuppliers != null)
+            {
+                if (existingSuppliers.Any(s => string.Equals(s.SupplierName?.Trim(), supplier.SupplierName, StringComparison.OrdinalIgnoreCase)))
+                    return OperationResult.Fail("يوجد مورد مسجل بهذا الاسم مسبقاً!");
+
+                if (!string.IsNullOrWhiteSpace(supplier.Phone) &&
+                    existingSuppliers.Any(s => string.Equals(s.Phone?.Trim(), supplier.Phone, StringComparison.OrdinalIgnoreCase)))
+                    return OperationResult.Fail("رقم الهاتف مستخدم لمورد آخر مسبقاً!");
+            }
+
             supplier.CreatedDate = DateTime.Now;
             supplier.IsActive = true;
 
@@ -65,17 +81,13 @@ GetTopSupplierDebt()
 
                 try
                 {
-                    // 1. Insert
                     int newID = SuppliersDAL.Insert(supplier, connection, transaction);
-
                     if (newID <= 0)
                         throw new Exception("فشل في إنشاء المورد");
 
                     supplier.SupplierID = newID;
 
-                    // 2. Audit
                     AuditLogService auditService = new AuditLogService();
-
                     AuditLog log = new AuditLog
                     {
                         TableName = "Suppliers",
@@ -88,12 +100,10 @@ GetTopSupplierDebt()
                     };
 
                     var auditResult = auditService.CreateAuditLog(log, connection, transaction);
-
                     if (!auditResult.Success)
                         throw new Exception(auditResult.Message);
 
                     transaction.Commit();
-
                     return OperationResult.Ok("تم إنشاء المورد بنجاح");
                 }
                 catch (Exception ex)
@@ -107,18 +117,45 @@ GetTopSupplierDebt()
 
         public OperationResult UpdateSupplier(Supplier supplier)
         {
+            if (supplier == null)
+                return OperationResult.Fail("بيانات المورد غير صالحة");
+
             if (supplier.SupplierID <= 0)
                 return OperationResult.Fail("معرف المورد غير صالح");
 
             var oldSupplier = SuppliersDAL.GetSupplierByID(supplier.SupplierID);
-
             if (oldSupplier == null)
                 return OperationResult.Fail("المورد غير موجود");
 
             supplier.SupplierName = supplier.SupplierName?.Trim();
+            supplier.Phone = supplier.Phone?.Trim();
+            supplier.Address = supplier.Address?.Trim();
+            supplier.Notes = supplier.Notes?.Trim();
 
             if (string.IsNullOrWhiteSpace(supplier.SupplierName))
                 return OperationResult.Fail("اسم المورد مطلوب");
+
+            // 🔒 منع تكرار الاسم أو رقم الهاتف لمورد آخر
+            var existingSuppliers = SuppliersDAL.GetAllSuppliers();
+            if (existingSuppliers != null)
+            {
+                if (existingSuppliers.Any(s => s.SupplierID != supplier.SupplierID &&
+                    string.Equals(s.SupplierName?.Trim(), supplier.SupplierName, StringComparison.OrdinalIgnoreCase)))
+                    return OperationResult.Fail("يوجد مورد آخر مسجل بهذا الاسم مسبقاً!");
+
+                if (!string.IsNullOrWhiteSpace(supplier.Phone) &&
+                    existingSuppliers.Any(s => s.SupplierID != supplier.SupplierID &&
+                    string.Equals(s.Phone?.Trim(), supplier.Phone, StringComparison.OrdinalIgnoreCase)))
+                    return OperationResult.Fail("رقم الهاتف مستخدم لمورد آخر مسبقاً!");
+            }
+
+            // 🔒 منع تعطيل مورد عليه دين قائم
+            if (!supplier.IsActive && oldSupplier.IsActive)
+            {
+                var supplierDto = SuppliersDAL.GetAllSuppliers(null)?.FirstOrDefault(s => s.SupplierID == supplier.SupplierID);
+                if (supplierDto != null && supplierDto.CurrentBalance != 0)
+                    return OperationResult.Fail($"لا يمكن تعطيل المورد لوجود رصيد مالي قائم ({supplierDto.CurrentBalance:N0})!");
+            }
 
             using (SqlConnection connection = new SqlConnection(clsDataSettings.ConnectionString))
             {
@@ -128,13 +165,10 @@ GetTopSupplierDebt()
                 try
                 {
                     bool updated = SuppliersDAL.Update(supplier, connection, transaction);
-
                     if (!updated)
                         throw new Exception("فشل في تحديث المورد");
 
-                    // Audit
                     AuditLogService auditService = new AuditLogService();
-
                     AuditLog log = new AuditLog
                     {
                         TableName = "Suppliers",
@@ -147,12 +181,10 @@ GetTopSupplierDebt()
                     };
 
                     var auditResult = auditService.CreateAuditLog(log, connection, transaction);
-
                     if (!auditResult.Success)
                         throw new Exception(auditResult.Message);
 
                     transaction.Commit();
-
                     return OperationResult.Ok("تم تحديث المورد بنجاح");
                 }
                 catch (Exception ex)
@@ -182,6 +214,10 @@ GetTopSupplierDebt()
         {
             if (supplierID <= 0)
                 return OperationResult.Fail("معرف المورد غير صالح");
+
+            var supplierDto = SuppliersDAL.GetAllSuppliers(null)?.FirstOrDefault(s => s.SupplierID == supplierID);
+            if (supplierDto != null && supplierDto.CurrentBalance != 0)
+                return OperationResult.Fail($"لا يمكن تعطيل المورد لوجود رصيد مالي قائم ({supplierDto.CurrentBalance:N0})!");
 
             bool deactivated = SuppliersDAL.SetSupplierActiveStatus(supplierID, false);
 

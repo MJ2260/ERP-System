@@ -115,7 +115,11 @@ namespace MJERP.Products_Variants
             {
                 comboWarehouses.Items.Add(item);
             }
-            comboWarehouses.SelectedIndex = 1;
+
+            if (comboWarehouses.Items.Count > 1)
+                comboWarehouses.SelectedIndex = 1;
+            else
+                comboWarehouses.SelectedIndex = 0;
         }
         private void cardpanel_Resize(object sender, EventArgs e)
         {
@@ -167,19 +171,30 @@ namespace MJERP.Products_Variants
         }
         private void Edit_Click(object sender, EventArgs e)
         {
-            if (dgvProducts.SelectedRows.Count == 0)
+            if (dgvProducts.CurrentRow == null)
             {
-                MessageBox.Show("يرجى اختيار عنصر");
+                MessageBox.Show("يرجى اختيار عنصر أولاً", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
-            ProductVariant variant = ProductVariantsService.GetVariantByID(Convert.ToInt32(dgvProducts.CurrentRow.Cells[9].Value));
-            variant.ProductID = Convert.ToInt32(dgvProducts.CurrentRow.Cells[8].Value);
-            variant.VariantName = dgvProducts.CurrentRow.Cells[2].Value.ToString();
-            variant.VariantID = Convert.ToInt32(dgvProducts.CurrentRow.Cells[9].Value);
-            variant.Barcode = dgvProducts.CurrentRow.Cells[1].Value.ToString();
-            variant.UnitID = Convert.ToInt32(dgvProducts.CurrentRow.Cells[11].Value);
 
-            frmAddEditVariant frm = new frmAddEditVariant(variant, Convert.ToInt32(dgvProducts.CurrentRow.Cells[10].Value));
+            int variantID = Convert.ToInt32(dgvProducts.CurrentRow.Cells["colVariantID"].Value);
+            ProductVariant variant = ProductVariantsService.GetVariantByID(variantID);
+
+            if (variant == null)
+            {
+                MessageBox.Show("الصنف غير موجود!", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            variant.ProductID = Convert.ToInt32(dgvProducts.CurrentRow.Cells["colProductID"].Value);
+            variant.VariantName = dgvProducts.CurrentRow.Cells["colVariantName"].Value?.ToString() ?? "";
+            variant.VariantID = variantID;
+            variant.Barcode = dgvProducts.CurrentRow.Cells["Barcode"].Value?.ToString() ?? "";
+            variant.UnitID = Convert.ToInt32(dgvProducts.CurrentRow.Cells["colUnitID"].Value);
+
+            int categoryID = Convert.ToInt32(dgvProducts.CurrentRow.Cells["colCategoryID"].Value);
+
+            frmAddEditVariant frm = new frmAddEditVariant(variant, categoryID);
             frm.ShowDialog();
             LoadProducts(GetSelectedWarehouse());
         }
@@ -193,11 +208,19 @@ namespace MJERP.Products_Variants
 
         private void UpdateProduct(object sender, EventArgs e)
         {
-            Product product = new Product();
-            product.ProductID = Convert.ToInt32(dgvProducts.CurrentRow.Cells[8].Value);
-            product.ProductName = dgvProducts.CurrentRow.Cells[0].Value.ToString();
-            product.CategoryID = Convert.ToInt32(dgvProducts.CurrentRow.Cells[10].Value);
-            product.BaseUnitID = Convert.ToInt32(dgvProducts.CurrentRow.Cells[11].Value);
+            if (dgvProducts.CurrentRow == null)
+            {
+                MessageBox.Show("يرجى اختيار منتج من الجدول أولاً", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            Product product = new Product
+            {
+                ProductID = Convert.ToInt32(dgvProducts.CurrentRow.Cells["colProductID"].Value),
+                ProductName = dgvProducts.CurrentRow.Cells["colProductName"].Value?.ToString() ?? "",
+                CategoryID = Convert.ToInt32(dgvProducts.CurrentRow.Cells["colCategoryID"].Value),
+                BaseUnitID = Convert.ToInt32(dgvProducts.CurrentRow.Cells["colUnitID"].Value)
+            };
 
             frmAddEditProduct frmAddEditProduct = new frmAddEditProduct(product);
             frmAddEditProduct.ShowDialog();
@@ -215,12 +238,22 @@ namespace MJERP.Products_Variants
 
         private void EditCategory(object sender, EventArgs e)
         {
-            Entities.Category category = new Entities.Category();
-            category.CategoryID = Convert.ToInt32(dgvProducts.CurrentRow.Cells[10].Value);
-            category.CategoryName = CategoriesService.GetCategoryByID(category.CategoryID).CategoryName;
-            category.Description = CategoriesService.GetCategoryByID(category.CategoryID).Description;
+            if (dgvProducts.CurrentRow == null)
+            {
+                MessageBox.Show("يرجى اختيار عنصر من الجدول أولاً", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
 
-            frmAddEditCategory Category = new frmAddEditCategory(category);
+            int categoryID = Convert.ToInt32(dgvProducts.CurrentRow.Cells["colCategoryID"].Value);
+            var existingCategory = CategoriesService.GetCategoryByID(categoryID);
+
+            if (existingCategory == null)
+            {
+                MessageBox.Show("التصنيف غير موجود!", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            frmAddEditCategory Category = new frmAddEditCategory(existingCategory);
             Category.ShowDialog();
             LoadProducts(GetSelectedWarehouse());
         }

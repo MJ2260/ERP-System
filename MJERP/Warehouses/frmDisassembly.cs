@@ -230,7 +230,26 @@ namespace MJERP.Warehouses
                 return;
             }
 
-            // 2. قراءة أسعار المفرد الجديدة اللي اقترحتها أنت يا بطل 🚀
+            int variantID = ((Entities.ProductVariant)cbVariants.SelectedItem).VariantID;
+            int fromUnitID = ((Entities.Unit)comboFromUnit.SelectedItem).UnitID;
+            int toUnitID = ((Entities.Unit)comboToUnit.SelectedItem).UnitID;
+            int currentWarehouseID = ((WarehouseDTO)comboWarehouse.SelectedItem).WarehouseID;
+            decimal qty = numQty.Value;
+
+            // 🚫 منع التفكيك لنفس الوحدة
+            if (fromUnitID == toUnitID)
+            {
+                MessageBox.Show("لا يمكن التفكيك إلى نفس الوحدة! اختر وحدة أصغر.", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            // 🚫 منع الكمية صفر أو سالب
+            if (qty <= 0)
+            {
+                MessageBox.Show("يجب أن تكون الكمية المراد تفكيكها أكبر من صفر!", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
             if (!decimal.TryParse(txtToUnitPurchasePrice.Text, out decimal toUnitPurchasePrice) || toUnitPurchasePrice < 0)
             {
                 MessageBox.Show("يرجى إدخال سعر شراء صحيح للوحدة الجديدة!", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -244,13 +263,6 @@ namespace MJERP.Warehouses
                 return;
             }
 
-            // 3. سحب الـ IDs والكميات
-            int variantID = ((Entities.ProductVariant)cbVariants.SelectedItem).VariantID;
-            int fromUnitID = ((Entities.Unit)comboFromUnit.SelectedItem).UnitID;
-            int toUnitID = ((Entities.Unit)comboToUnit.SelectedItem).UnitID;
-            int currentWarehouseID = ((WarehouseDTO)comboWarehouse.SelectedItem).WarehouseID;
-            decimal qty = numQty.Value;
-
             if (!decimal.TryParse(txtSubItemsCount.Text, out decimal subItemsCount) || subItemsCount <= 0)
             {
                 MessageBox.Show("يرجى إدخال سعة وحدة صالحة!", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -258,7 +270,6 @@ namespace MJERP.Warehouses
                 return;
             }
 
-            // 4. رسالة التأكيد
             string msg = $"هل أنت متأكد من تفكيك ({qty}) وحدة كبيرة وتحويلها إلى ({qty * subItemsCount}) بالأسعار الجديدة؟";
             if (MessageBox.Show(msg, "تأكيد", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.No) return;
 
@@ -266,7 +277,6 @@ namespace MJERP.Warehouses
             {
                 int currentUserID = Session.CurrentUser.UserID;
 
-                // 5. استدعاء السيرفيس وتمرير الأسعار اليدوية مالتك 👇
                 StockService stockService = new StockService();
                 var result = stockService.CreateDisassembly(variantID, fromUnitID, toUnitID, qty, subItemsCount, currentWarehouseID, currentUserID, toUnitPurchasePrice, toUnitSalePrice);
 

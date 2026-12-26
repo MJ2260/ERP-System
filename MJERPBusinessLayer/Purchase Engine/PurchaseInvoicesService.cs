@@ -77,6 +77,17 @@ namespace MJERPBusinessLayer.Purchase_Engine
             if (amount > purchase.RemainingAmount)
                 return OperationResult.Fail("المبلغ أكبر من المتبقي");
 
+            if (purchase.CashBoxID <= 0)
+                return OperationResult.Fail("الصندوق المحدد غير صالح");
+
+            // 🔒 فحص توفر سيولة كافية في الصندوق قبل الدفع للمورد
+            var cashBox = CashBoxesService.GetCashBoxBalance(purchase.CashBoxID);
+            if (cashBox == null)
+                return OperationResult.Fail("الصندوق غير موجود");
+
+            if (amount > cashBox.CurrentBalance)
+                return OperationResult.Fail($"لا توجد سيولة كافية في صندوق ({cashBox.CashBoxName})! الرصيد المتاح: {cashBox.CurrentBalance:N0}");
+
             using (SqlConnection connection = new SqlConnection(clsDataSettings.ConnectionString))
             {
                 connection.Open();
@@ -84,11 +95,9 @@ namespace MJERPBusinessLayer.Purchase_Engine
 
                 try
                 {
-                    // تحديث القيم
                     purchase.PaidAmount += amount;
                     purchase.RemainingAmount -= amount;
 
-                    // تحديث الداتابيس
                     bool updated = PurchaseInvoicesDAL.UpdatePayment(
                         purchase,
                         connection,
@@ -97,7 +106,6 @@ namespace MJERPBusinessLayer.Purchase_Engine
                     if (!updated)
                         throw new Exception("فشل تحديث الفاتورة");
 
-                    // تسجيل الحركة المالية
                     FinancialTransactionsService financialService = new FinancialTransactionsService();
 
                     FinancialTransaction financial = new FinancialTransaction
@@ -117,7 +125,6 @@ namespace MJERPBusinessLayer.Purchase_Engine
                     if (!result.Success)
                         throw new Exception(result.Message);
 
-                    // Audit
                     AuditLogService auditService = new AuditLogService();
 
                     AuditLog log = new AuditLog
@@ -145,6 +152,7 @@ namespace MJERPBusinessLayer.Purchase_Engine
                     return OperationResult.Fail("فشل التسديد: " + ex.Message);
                 }
             }
+        
         }
         public OperationResult CreatePurchase(PurchaseInvoice purchase)
         {

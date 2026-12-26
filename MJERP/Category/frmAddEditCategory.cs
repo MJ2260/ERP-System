@@ -36,15 +36,15 @@ namespace MJERP.Category
 
         private void HandleScreen()
         {
-            if(_Mode == enMode.Add)
+            if (_Mode == enMode.Add)
             {
-                label4.Text = "اضافه تصنيف";
-            }else
+                label4.Text = "إضافة تصنيف";
+            }
+            else
             {
                 label4.Text = "تعديل تصنيف";
-                txtDes.Text = _category.Description;
-                txtName.Text = _category.CategoryName;
-
+                txtDes.Text = _category.Description ?? "";
+                txtName.Text = _category.CategoryName ?? "";
             }
         }
 
@@ -56,54 +56,33 @@ namespace MJERP.Category
         private void button1_Click(object sender, EventArgs e)
         {
 
+            if (string.IsNullOrWhiteSpace(txtName.Text))
+            {
+                MessageBox.Show("يرجى إدخال اسم التصنيف", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                txtName.Focus();
+                return;
+            }
+
             CategoriesService categoriesService = new CategoriesService();
-              Entities.Category category;
 
-            if (_category != null)
+            Entities.Category category = new Entities.Category
             {
-                category = new Entities.Category
-                {
-                    CategoryName = txtName.Text,
-                    CategoryID = _category.CategoryID,
-                    Description = txtDes.Text
-                   
-                };
-            }
-            else
+                CategoryName = txtName.Text.Trim(),
+                Description = string.IsNullOrWhiteSpace(txtDes.Text) ? null : txtDes.Text.Trim(),
+                CategoryID = (_Mode == enMode.Edit && _category != null) ? _category.CategoryID : 0,
+                IsActive = (_Mode == enMode.Edit && _category != null) ? _category.IsActive : true
+            };
+
+            var result = (_Mode == enMode.Add)
+                ? categoriesService.CreateCategory(category)
+                : categoriesService.UpdateCategory(category);
+
+            MessageBox.Show(result.Message);
+
+            if (result.Success)
             {
-                category = new Entities.Category
-                {
-                    CategoryName = txtName.Text,
-                    Description = txtDes.Text
-
-                };
+                this.Close();
             }
-
-            if (_Mode == enMode.Add)
-            {
-                var result = categoriesService.CreateCategory(category);
-
-                if (!result.Success)
-                {
-                    MessageBox.Show(result.Message);
-                    return;
-                }
-                else
-                    MessageBox.Show(result.Message);
-            }
-            else
-            {
-                var result = categoriesService.UpdateCategory(category);
-
-                if (!result.Success)
-                {
-                    MessageBox.Show(result.Message);
-                    return;
-                }
-                else
-                    MessageBox.Show(result.Message);
-            }
-            this.Close();
         }
 
         private void frmAddEditCategory_Load(object sender, EventArgs e)

@@ -104,6 +104,7 @@
     <Compile Include="AI\Models\AIIntent.cs" />
     <Compile Include="AI\Models\AIParameters.cs" />
     <Compile Include="AI\Models\ConversationContext.cs" />
+    <Compile Include="AI\OfflineAIEngine.cs" />
     <Compile Include="AI\Routing\AIAssistantRouter.cs" />
     <Compile Include="AI\Services\FormattingAIService.cs" />
     <Compile Include="AI\Services\IntentAIService.cs" />

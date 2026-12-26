@@ -42,6 +42,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="AdjustmentTypesDAL.cs" />
+    <Compile Include="AIDAL.cs" />
     <Compile Include="AuditLogDAL.cs" />
     <Compile Include="BranchesDAL.cs" />
     <Compile Include="BranchWarehouseDAL.cs" />

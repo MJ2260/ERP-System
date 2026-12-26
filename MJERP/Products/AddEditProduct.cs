@@ -115,62 +115,50 @@ namespace MJERP.Products
 
         private void button1_Click(object sender, EventArgs e)
         {
-            var unit =(Unit)comboUnit.SelectedItem;
+            if (string.IsNullOrWhiteSpace(txtProductName.Text))
+            {
+                MessageBox.Show("يرجى إدخال اسم المنتج", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                txtProductName.Focus();
+                return;
+            }
+
+            if (comboCategory.SelectedItem == null)
+            {
+                MessageBox.Show("يرجى اختيار التصنيف أولاً", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            if (comboUnit.SelectedItem == null)
+            {
+                MessageBox.Show("يرجى اختيار الوحدة الأساسية أولاً", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            var unit = (Unit)comboUnit.SelectedItem;
             var category = (Entities.Category)comboCategory.SelectedItem;
 
             ProductsService productsService = new ProductsService();
-            Product product;
 
-            if (_product != null)
+            Product product = new Product
             {
-                 product = new Product
-                {
-                    ProductName = txtProductName.Text,
-                    CategoryID = category.CategoryID,
-                    BaseUnitID = unit.UnitID,
-                    CreatedByUserID = Session.CurrentUser.UserID,
+                ProductName = txtProductName.Text.Trim(),
+                CategoryID = category.CategoryID,
+                BaseUnitID = unit.UnitID,
+                CreatedByUserID = Session.CurrentUser.UserID,
+                ProductID = (_Mode == enMode.Edit && _product != null) ? _product.ProductID : 0,
+                IsActive = (_Mode == enMode.Edit && _product != null) ? _product.IsActive : true
+            };
 
-                    ProductID = _product.ProductID
+            var result = (_Mode == enMode.Add)
+                ? productsService.CreateProduct(product)
+                : productsService.UpdateProduct(product);
 
+            MessageBox.Show(result.Message);
 
-                };
+            if (result.Success)
+            {
+                this.Close();
             }
-            else
-            {
-                 product = new Product
-                {
-                    ProductName = txtProductName.Text,
-                    CategoryID = category.CategoryID,
-                    BaseUnitID = unit.UnitID,
-                    CreatedByUserID = Session.CurrentUser.UserID,
-
-                };
-            }
-
-            if (_Mode == enMode.Add)
-            {
-                var result = productsService.CreateProduct(product);
-
-                if (!result.Success)
-                {
-                    MessageBox.Show(result.Message);
-                    return;
-                }
-                else
-                    MessageBox.Show(result.Message);
-            }else
-            {
-                var result = productsService.UpdateProduct(product);
-
-                if (!result.Success)
-                {
-                    MessageBox.Show(result.Message);
-                    return;
-                }
-                else
-                    MessageBox.Show(result.Message);
-            }
-            this.Close();
         }
-    }
+        }
 }

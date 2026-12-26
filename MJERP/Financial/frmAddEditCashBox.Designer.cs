@@ -42,9 +42,9 @@
             this.lbTitle.Location = new System.Drawing.Point(247, 4);
             this.lbTitle.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             this.lbTitle.Name = "lbTitle";
-            this.lbTitle.Size = new System.Drawing.Size(96, 53);
+            this.lbTitle.Size = new System.Drawing.Size(108, 53);
             this.lbTitle.TabIndex = 0;
-            this.lbTitle.Text = "label1";
+            this.lbTitle.Text = "صندوق";
             // 
             // txtCashBoxName
             // 

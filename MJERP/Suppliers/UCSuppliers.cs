@@ -18,71 +18,39 @@ namespace MJERP.Suppliers
 
         private void _Refresh()
         {
-            lbTotalDebts.Text =
-                PurchaseInvoicesService
-                .GetTotalDebt()
-                .ToString("N2");
+            decimal totalDebt = PurchaseInvoicesService.GetTotalDebt();
+            lbTotalDebts.Text = totalDebt.ToString("N2");
 
-            lbSuppliersCount.Text =
-                SuppliersService
-                .GetSuppliersCount()
-                .ToString();
+            lbSuppliersCount.Text = SuppliersService.GetSuppliersCount().ToString();
 
-            var topSupplier =
-                SuppliersService
-                .GetTopSupplierDebt();
+            var topSupplier = SuppliersService.GetTopSupplierDebt();
 
             if (topSupplier != null)
             {
-                lbTopSupplier.Text =
-                    topSupplier.SupplierName;
+                lbTopSupplier.Text = topSupplier.SupplierName;
+                lbTopSupplierDebt.Text = topSupplier.TotalDebt.ToString("N0");
 
-                lbTopSupplierDebt.Text =
-                    topSupplier.TotalDebt
-                    .ToString("N0");
-
-                // 🔥 ألوان الدين
-
-                lbTopSupplierDebt.BackColor =
-                    Color.FromArgb(254, 226, 226);
-
-                lbTopSupplierDebt.ForeColor =
-                    Color.DarkRed;
+                lbTopSupplierDebt.BackColor = Color.FromArgb(254, 226, 226);
+                lbTopSupplierDebt.ForeColor = Color.DarkRed;
             }
             else
             {
                 lbTopSupplier.Text = "---";
-
                 lbTopSupplierDebt.Text = "0";
 
-                lbTopSupplierDebt.BackColor =
-                    Color.FromArgb(243, 244, 246);
-
-                lbTopSupplierDebt.ForeColor =
-                    Color.DimGray;
+                lbTopSupplierDebt.BackColor = Color.FromArgb(243, 244, 246);
+                lbTopSupplierDebt.ForeColor = Color.DimGray;
             }
-
-            // 🔥 لون إجمالي الديون
-
-            decimal totalDebt =
-                PurchaseInvoicesService
-                .GetTotalDebt();
 
             if (totalDebt > 0)
             {
-                lbTotalDebts.BackColor =
-                    Color.FromArgb(254, 226, 226);
-
-                lbTotalDebts.ForeColor =
-                    Color.DarkRed;
+                lbTotalDebts.BackColor = Color.FromArgb(254, 226, 226);
+                lbTotalDebts.ForeColor = Color.DarkRed;
             }
             else
             {
-                lbTotalDebts.BackColor =
-                    Color.FromArgb(220, 252, 231);
-
-                lbTotalDebts.ForeColor =
-                    Color.DarkGreen;
+                lbTotalDebts.BackColor = Color.FromArgb(220, 252, 231);
+                lbTotalDebts.ForeColor = Color.DarkGreen;
             }
         }
         private void LoadSuppliers()
@@ -225,7 +193,6 @@ namespace MJERP.Suppliers
         private void textBox1_TextChanged(object sender, EventArgs e)
         {
             LoadSuppliers();
-            _Refresh();
 
         }
 
@@ -240,7 +207,15 @@ namespace MJERP.Suppliers
 
         private void Edit(object sender, EventArgs e)
         {
-            frmAddUpdateSupplier frmAddUpdateSupplier = new frmAddUpdateSupplier((int)dgvSuppliers.CurrentRow.Cells[0].Value);
+            if (dgvSuppliers.CurrentRow == null)
+            {
+                MessageBox.Show("يرجى اختيار مورد من الجدول أولاً", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            int supplierID = Convert.ToInt32(dgvSuppliers.CurrentRow.Cells["SupplierID"].Value);
+
+            frmAddUpdateSupplier frmAddUpdateSupplier = new frmAddUpdateSupplier(supplierID);
             frmAddUpdateSupplier.ShowDialog();
             _Refresh();
             LoadSuppliers();

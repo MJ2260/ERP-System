@@ -128,6 +128,7 @@ namespace MJERP.Fininacial
                         case "رصيد افتتاحي":
 
                         case "تسديد قسط":
+                        case "تحويل وارد إلى صندوق":
 
                             typeCell.Style.BackColor =
                                 Color.FromArgb(220, 252, 231);
@@ -146,6 +147,8 @@ namespace MJERP.Fininacial
                         case "دفع مورد":
 
                         case "مرتجع بيع":
+                        case "مسحوبات شخصية / تصفير صندوق":
+                        case "تحويل صادر من صندوق":
 
                             typeCell.Style.BackColor =
                                 Color.FromArgb(254, 226, 226);

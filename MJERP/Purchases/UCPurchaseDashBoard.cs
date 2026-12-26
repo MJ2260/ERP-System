@@ -39,27 +39,8 @@ namespace MJERP.Purchases
         }
         void LoadData()
         {
-            dataGridView1.Rows.Clear();
-
             var list = PurchaseInvoicesService.GetAllPurchaseInvoices();
-
-            foreach (var item in list)
-            {
-                dataGridView1.Rows.Add(
-                    item.InvoiceNumber,
-                     item.PurchaseInvoiceID,
-                    item.SupplierInfo.SupplierName, // 🔥 الاسم بدل ID
-                    item.InvoiceDate.ToShortDateString(),
-                    item.TotalAmount,
-                    item.PaidAmount,
-                    item.RemainingAmount,
-                    GetStatus(item)
-                );
-            }
-
-            dataGridView1.Columns["TotalAmount"].DefaultCellStyle.Format = "N2";
-            dataGridView1.Columns["PaidAmount"].DefaultCellStyle.Format = "N2";
-            dataGridView1.Columns["RemainingAmount"].DefaultCellStyle.Format = "N2";
+            FillGrid(list);
         }
         string GetStatus(PurchaseInvoice item)
         {
@@ -78,27 +59,34 @@ namespace MJERP.Purchases
         {
             if (dataGridView1.CurrentRow == null)
             {
-                MessageBox.Show("اختر فاتورة");
+                MessageBox.Show("اختر فاتورة أولاً", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
             var row = dataGridView1.CurrentRow;
+            decimal remaining = Convert.ToDecimal(row.Cells["RemainingAmount"].Value);
+
+            if (remaining <= 0)
+            {
+                MessageBox.Show("هذه الفاتورة مسددة بالكامل!", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
 
             PurchaseInvoice invoice = new PurchaseInvoice
             {
                 PurchaseInvoiceID = Convert.ToInt32(row.Cells["colPurchaseInvoiceID"].Value),
                 PaidAmount = Convert.ToDecimal(row.Cells["PaidAmount"].Value),
-                RemainingAmount = Convert.ToDecimal(row.Cells["RemainingAmount"].Value),
-                InvoiceNumber = row.Cells["InvoiceNumber"].Value.ToString(),
-
+                RemainingAmount = remaining,
+                InvoiceNumber = row.Cells["InvoiceNumber"].Value?.ToString() ?? "",
                 CashBoxID = Session.CurrentUser.CashBoxID ?? 0,
                 CreatedByUserID = Session.CurrentUser.UserID
             };
 
-            FrmPaySupplier frm = new FrmPaySupplier(invoice, dataGridView1.CurrentRow.Cells[2].Value.ToString());
+            string supplierName = row.Cells[2].Value?.ToString() ?? "مورد";
+            FrmPaySupplier frm = new FrmPaySupplier(invoice, supplierName);
             frm.ShowDialog();
 
-            LoadData(); // تحديث بعد التسديد
+            LoadData();
             LoadDept();
         }
         void FillGrid(List<PurchaseInvoice> list)
@@ -107,22 +95,32 @@ namespace MJERP.Purchases
 
             foreach (var item in list)
             {
-                dataGridView1.Rows.Add(
+                int rowIndex = dataGridView1.Rows.Add(
                     item.InvoiceNumber,
                     item.PurchaseInvoiceID,
-                    item.SupplierInfo.SupplierName,
+                    item.SupplierInfo?.SupplierName ?? "غير محدد",
                     item.InvoiceDate.ToShortDateString(),
                     item.TotalAmount,
                     item.PaidAmount,
                     item.RemainingAmount,
                     GetStatus(item)
                 );
+
+                // تلوين خفيف للحالة لسهولة القراءة
+                if (item.RemainingAmount <= 0)
+                    dataGridView1.Rows[rowIndex].DefaultCellStyle.ForeColor = Color.DarkGreen;
+                else if (item.PaidAmount == 0)
+                    dataGridView1.Rows[rowIndex].DefaultCellStyle.BackColor = Color.FromArgb(255, 240, 240);
             }
+
+            dataGridView1.Columns["TotalAmount"].DefaultCellStyle.Format = "N2";
+            dataGridView1.Columns["PaidAmount"].DefaultCellStyle.Format = "N2";
+            dataGridView1.Columns["RemainingAmount"].DefaultCellStyle.Format = "N2";
+            dataGridView1.ClearSelection();
         }
         void Search()
         {
             var list = PurchaseInvoicesService.GetAllPurchaseInvoices();
-
             string value = txtSearch.Text.Trim();
 
             if (string.IsNullOrEmpty(value))
@@ -133,11 +131,11 @@ namespace MJERP.Purchases
 
             if (comboBox1.Text == "رقم الفاتورة")
             {
-                list = list.Where(x => x.InvoiceNumber.Contains(value)).ToList();
+                list = list.Where(x => (x.InvoiceNumber ?? "").IndexOf(value, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
             }
             else if (comboBox1.Text == "اسم المورد")
             {
-                list = list.Where(x => x.SupplierInfo.SupplierName.Contains(value)).ToList();
+                list = list.Where(x => (x.SupplierInfo?.SupplierName ?? "").IndexOf(value, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
             }
 
             FillGrid(list);
@@ -146,7 +144,7 @@ namespace MJERP.Purchases
         }
         private void LoadDept()
         {
-            lbMoney.Text = Convert.ToString(PurchaseInvoicesService.GetTotalDebt());
+            lbMoney.Text = PurchaseInvoicesService.GetTotalDebt().ToString("N0");
         }
         private void UCPurchaseDashBoard_Load(object sender, EventArgs e)
         {
@@ -160,18 +158,30 @@ namespace MJERP.Purchases
 
         private void comboBox1_SelectedIndexChanged(object sender, EventArgs e)
         {
+            if (comboBox1.SelectedItem == null) return;
+
             var list = PurchaseInvoicesService.GetAllPurchaseInvoices();
-            labelInvoice.Text ="بحث";
             string selected = comboBox1.SelectedItem.ToString();
 
             if (selected == "مسدد")
-               { list = list.Where(x => x.RemainingAmount == 0).ToList(); labelInvoice.Text = "المسددة"; }
-
+            {
+                list = list.Where(x => x.RemainingAmount <= 0).ToList();
+                labelInvoice.Text = "المسددة";
+            }
             else if (selected == "غير مسدد")
-               { list = list.Where(x => x.PaidAmount == 0).ToList(); labelInvoice.Text = "غير المسددة"; }
-
+            {
+                list = list.Where(x => x.PaidAmount == 0 && x.RemainingAmount > 0).ToList();
+                labelInvoice.Text = "غير المسددة";
+            }
             else if (selected == "جزئي")
-                { list = list.Where(x => x.PaidAmount > 0 && x.RemainingAmount > 0).ToList(); labelInvoice.Text = "الجزئية"; }
+            {
+                list = list.Where(x => x.PaidAmount > 0 && x.RemainingAmount > 0).ToList();
+                labelInvoice.Text = "الجزئية";
+            }
+            else
+            {
+                labelInvoice.Text = "كل الفواتير";
+            }
 
             FillGrid(list);
         }

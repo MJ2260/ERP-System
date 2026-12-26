@@ -13,78 +13,36 @@ namespace MJERPDataLayer
         {
             decimal totalLiquidity = 0;
 
-            using
-            (
-                SqlConnection connection =
-                new SqlConnection
-                (
-                    clsDataSettings.ConnectionString
-                )
-            )
+            using (SqlConnection connection = new SqlConnection(clsDataSettings.ConnectionString))
+            using (SqlCommand command = new SqlCommand())
             {
-                using
-                (
-                    SqlCommand command =
-                    new SqlCommand()
-                )
+                command.Connection = connection;
+
+                command.CommandText = @"
+            SELECT ISNULL(SUM(
+                CASE 
+                    WHEN ft.FinancialTransactionTypeID = 8 THEN ft.Amount
+                    ELSE ft.Amount * ftt.AffectDirection
+                END
+            ), 0)
+            FROM FinancialTransactions ft
+            INNER JOIN FinancialTransactionTypes ftt
+                ON ft.FinancialTransactionTypeID = ftt.FinancialTransactionTypeID
+            WHERE ft.CashBoxID <> 0";
+
+                connection.Open();
+
+                object result = command.ExecuteScalar();
+
+                if (result != null && result != DBNull.Value)
                 {
-                    command.Connection = connection;
-
-                    command.CommandText =
-                    @"
-            SELECT
-
-                ISNULL
-                (
-                    SUM
-                    (
-                        CASE
-
-                            -- 🟢 Incoming Cash
-
-                            WHEN FinancialTransactionTypeID
-                                 IN (1,4,6,8,9)
-
-                            THEN Amount
-
-                            -- 🔴 Outgoing Cash
-
-                            WHEN FinancialTransactionTypeID
-                                 IN (2,3,5,10)
-
-                            THEN -Amount
-
-                            ELSE 0
-
-                        END
-                    ),
-                    0
-                )
-
-            FROM FinancialTransactions
-
-            WHERE CashBoxID <> 0
-            ";
-
-                    connection.Open();
-
-                    object result =
-                        command.ExecuteScalar();
-
-                    if
-                    (
-                        result != null &&
-                        result != DBNull.Value
-                    )
-                    {
-                        totalLiquidity =
-                            Convert.ToDecimal(result);
-                    }
+                    totalLiquidity = Convert.ToDecimal(result);
                 }
             }
 
             return totalLiquidity;
         }
+
         public static decimal GetTotalExpenses()
         {
             decimal totalExpenses = 0;
@@ -308,12 +266,26 @@ namespace MJERPDataLayer
         }
         public static decimal GetCustomerBalance(int customerID)
         {
-            string query = @"SELECT 
-                        ISNULL(SUM(ft.Amount * ftt.AffectDirection), 0)
-                     FROM FinancialTransactions ft
-                     INNER JOIN FinancialTransactionTypes ftt
-                        ON ft.FinancialTransactionTypeID = ftt.FinancialTransactionTypeID
-                     WHERE ft.CustomerID = @CustomerID";
+            string query = @"
+        SELECT ISNULL(SUM(
+            CASE
+                -- 1. بيع آجل (يزيد دين الزبون)
+                WHEN ft.FinancialTransactionTypeID = 7 THEN ft.Amount
+
+                -- 2. مرتجع بيع آجل على الحساب (ينقص دين الزبون أو يجعله دائناً)
+                WHEN ft.FinancialTransactionTypeID = 3 AND ft.CashBoxID = 0 THEN -ft.Amount
+
+                -- 3. قبض زبون / تسديد دين (ينقص دين الزبون)
+                WHEN ft.FinancialTransactionTypeID = 8 THEN -ft.Amount
+
+                -- 4. إرجاع مبلغ كاش للزبون (يصفر رصيده الدائن السالب)
+                WHEN ft.FinancialTransactionTypeID = 11 THEN ft.Amount
+
+                ELSE 0
+            END
+        ), 0)
+        FROM FinancialTransactions ft
+        WHERE ft.CustomerID = @CustomerID";
 
             using (SqlConnection connection = new SqlConnection(clsDataSettings.ConnectionString))
             using (SqlCommand command = new SqlCommand(query, connection))

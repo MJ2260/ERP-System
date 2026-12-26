@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Data.SqlClient;
+using System.Linq;
 using Entities;
 using MJERPBusinessLayer.AuditLog_Engine;
 using MJERPDataLayer;
@@ -128,6 +129,9 @@ GetCustomers
 
         public OperationResult UpdateCustomer(Customer customer)
         {
+            if (customer == null)
+                return OperationResult.Fail("بيانات الزبون غير صالحة");
+
             if (customer.CustomerID <= 0)
                 return OperationResult.Fail("معرف الزبون غير صالح");
 
@@ -136,10 +140,31 @@ GetCustomers
             if (oldCustomer == null)
                 return OperationResult.Fail("الزبون غير موجود");
 
+            // 🔒 حماية الزبون الافتراضي (نقدي / دفع إلكتروني) رقم 1
+            if (customer.CustomerID == 1 || (oldCustomer.FullName != null && oldCustomer.FullName.Contains("زبون نقدي")))
+                return OperationResult.Fail("لا يمكن تعديل بيانات الزبون الافتراضي (نقدي / دفع إلكتروني)");
+
             customer.FullName = customer.FullName?.Trim();
+            customer.Phone = customer.Phone?.Trim();
+            customer.Address = customer.Address?.Trim();
+            customer.Notes = customer.Notes?.Trim();
 
             if (string.IsNullOrWhiteSpace(customer.FullName))
                 return OperationResult.Fail("اسم الزبون مطلوب");
+
+            // 🔒 منع تكرار الاسم أو رقم الهاتف لغير هذا الزبون
+            var existingCustomers = CustomersDAL.GetAllCustomers();
+            if (existingCustomers != null)
+            {
+                if (existingCustomers.Any(c => c.CustomerID != customer.CustomerID &&
+                    string.Equals(c.FullName?.Trim(), customer.FullName, StringComparison.OrdinalIgnoreCase)))
+                    return OperationResult.Fail("يوجد زبون آخر مسجل بهذا الاسم مسبقاً!");
+
+                if (!string.IsNullOrWhiteSpace(customer.Phone) &&
+                    existingCustomers.Any(c => c.CustomerID != customer.CustomerID &&
+                    string.Equals(c.Phone?.Trim(), customer.Phone, StringComparison.OrdinalIgnoreCase)))
+                    return OperationResult.Fail("رقم الهاتف مستخدم لزبون آخر مسبقاً!");
+            }
 
             using (SqlConnection connection = new SqlConnection(clsDataSettings.ConnectionString))
             {
@@ -153,7 +178,6 @@ GetCustomers
                     if (!updated)
                         throw new Exception("فشل في تحديث الزبون");
 
-                    // Audit
                     AuditLogService auditService = new AuditLogService();
 
                     AuditLog log = new AuditLog
@@ -181,7 +205,8 @@ GetCustomers
                     transaction.Rollback();
                     return OperationResult.Fail("فشل في تحديث الزبون: " + ex.Message);
                 }
-            }
+            
+        }
         }
 
 
@@ -203,6 +228,9 @@ GetCustomers
         {
             if (customerID <= 0)
                 return OperationResult.Fail("معرف الزبون غير صالح");
+
+            if (customerID == 1)
+                return OperationResult.Fail("لا يمكن تعطيل الزبون الافتراضي (نقدي / دفع إلكتروني)");
 
             bool deactivated = CustomersDAL.SetCustomerActiveStatus(customerID, false);
 

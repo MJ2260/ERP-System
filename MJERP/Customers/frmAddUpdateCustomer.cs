@@ -99,7 +99,6 @@ namespace MJERP.Customers
 
         private void _RestDefultValues()
         {
-
             if (_Mode == enMode.Update)
             {
                 this.Text = "تحديث بيانات الزبون";
@@ -114,9 +113,10 @@ namespace MJERP.Customers
 
             ridyes.Checked = true;
             txbFirstName.Text = "";
+            txbPhone.Text = "";
             txbAddress.Text = "";
             txtNotes.Text = "";
-
+            errorPerson.Clear();
 
         }
 
@@ -126,32 +126,30 @@ namespace MJERP.Customers
             if (_Customer == null)
             {
                 MessageBox.Show("لا يوجد زبون بهذا المعرّف = " + _CustomerID,
-                "الزبون غير موجود",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Exclamation);
+                    "الزبون غير موجود",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Exclamation);
                 this.Close();
                 return;
-
             }
-
-
 
             lbID.Text = _CustomerID.ToString();
-            txbFirstName.Text = _Customer.FullName;
-
+            txbFirstName.Text = _Customer.FullName ?? "";
+            txbPhone.Text = _Customer.Phone ?? "";
+            txbAddress.Text = _Customer.Address ?? "";
+            txtNotes.Text = _Customer.Notes ?? "";
 
             if (_Customer.IsActive == true)
-            {
                 ridyes.Checked = true;
-            }
             else
-            {
                 ridNo.Checked = true;
-            }
-            txbPhone.Text = _Customer.Phone;
-            txbAddress.Text = _Customer.Address;
-            txtNotes.Text = _Customer.Notes;
 
+            // 🔒 حماية الزبون الافتراضي (نقدي / دفع إلكتروني) رقم 1 من التعطيل أو تغيير الاسم
+            if (_Customer.CustomerID == 1 || (_Customer.FullName != null && _Customer.FullName.Contains("زبون نقدي")))
+            {
+                txbFirstName.Enabled = false;
+                ridNo.Enabled = false;
+            }
         }
 
 
@@ -171,6 +169,7 @@ namespace MJERP.Customers
 
         private bool _Validate()
         {
+            errorPerson.Clear();
             bool isValid = true;
             string message = "هذا الحقل مطلوب!";
 
@@ -180,16 +179,18 @@ namespace MJERP.Customers
                 errorPerson.SetError(txbFirstName, message);
             }
 
-            if (string.IsNullOrWhiteSpace(txbPhone.Text))
+            string phone = txbPhone.Text.Trim();
+            if (string.IsNullOrWhiteSpace(phone))
             {
                 isValid = false;
                 errorPerson.SetError(txbPhone, message);
             }
-            else if (txbPhone.Text.Length <= 10)
+            else if (phone.Length < 10 || !phone.All(char.IsDigit))
             {
                 isValid = false;
-                errorPerson.SetError(txbPhone, "يجب ان يكون رقم الهاتف اطول!");
+                errorPerson.SetError(txbPhone, "يجب إدخال رقم هاتف صحيح مكون من 10 إلى 11 رقماً!");
             }
+
             return isValid;
         }
 

@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Data.SqlClient;
+using System.Linq;
 using Entities;
 using MJERPBusinessLayer.Core;
 using MJERPDataLayer;
@@ -306,7 +307,143 @@ namespace MJERPBusinessLayer.Financial_Engine
 
                 return OperationResult.Ok("تم تسجيل الرصيد الافتتاحي بنجاح");
             }
+
+        public static OperationResult ZeroOutCashBox(int cashBoxID, int userID, string notes = "تصفير الصندوق / مسحوبات شخصية")
+        {
+            if (cashBoxID <= 0)
+                return OperationResult.Fail("يرجى اختيار صندوق صالح");
+
+            var cashBox = CashBoxesService.GetCashBoxByID(cashBoxID);
+            if (cashBox == null)
+                return OperationResult.Fail("الصندوق غير موجود");
+
+            if (UsersService.GetUserById(userID) == null)
+                return OperationResult.Fail("المستخدم غير موجود");
+
+            decimal currentBalance = GetCashBoxBalance(cashBoxID);
+            if (currentBalance <= 0)
+                return OperationResult.Fail("رصيد الصندوق صفر بالفعل، لا يوجد مبلغ لسحبه");
+
+            // جلب ID نوع الحركة الجديد (مسحوبات شخصية / تصفير صندوق)
+            var zeroType = FinancialTransactionTypesService
+                .GetAllFinancialTransactionTypes()
+                .FirstOrDefault(t => t.TypeName == "مسحوبات شخصية / تصفير صندوق");
+
+            if (zeroType == null)
+                return OperationResult.Fail("نوع الحركة (مسحوبات شخصية / تصفير صندوق) غير معرف في قاعدة البيانات");
+
+            FinancialTransaction transaction = new FinancialTransaction
+            {
+                CashBoxID = cashBoxID,
+                FinancialTransactionTypeID = zeroType.FinancialTransactionTypeID,
+                Amount = currentBalance,
+                TransactionDate = DateTime.Now,
+                Notes = notes,
+                CreatedByUserID = userID
+            };
+
+            int id = FinancialTransactionsDAL.Insert(transaction);
+            if (id <= 0)
+                return OperationResult.Fail("فشل تسجيل عملية تصفير الصندوق");
+
+            return OperationResult.Ok($"تم تصفير صندوق ({cashBox.CashBoxName}) وسحب مبلغ {currentBalance:N0} بنجاح");
         }
+
+        public static OperationResult TransferBetweenCashBoxes(
+    int fromCashBoxID,
+    int toCashBoxID,
+    decimal amount,
+    int userID,
+    string notes = "")
+        {
+            if (fromCashBoxID <= 0 || toCashBoxID <= 0)
+                return OperationResult.Fail("يرجى اختيار صندوقي المصدر والوجهة بشكل صحيح");
+
+            if (fromCashBoxID == toCashBoxID)
+                return OperationResult.Fail("لا يمكن التحويل إلى نفس الصندوق");
+
+            if (amount <= 0)
+                return OperationResult.Fail("مبلغ التحويل يجب أن يكون أكبر من صفر");
+
+            var fromBox = CashBoxesService.GetCashBoxByID(fromCashBoxID);
+            var toBox = CashBoxesService.GetCashBoxByID(toCashBoxID);
+
+            if (fromBox == null || toBox == null)
+                return OperationResult.Fail("أحد الصناديق المحددة غير موجود");
+
+            if (UsersService.GetUserById(userID) == null)
+                return OperationResult.Fail("المستخدم غير موجود");
+
+            decimal sourceBalance = GetCashBoxBalance(fromCashBoxID);
+            if (amount > sourceBalance)
+                return OperationResult.Fail($"رصيد صندوق ({fromBox.CashBoxName}) غير كافٍ. الرصيد المتوفر: {sourceBalance:N0}");
+
+            var allTypes = FinancialTransactionTypesService.GetAllFinancialTransactionTypes();
+            var outType = allTypes.FirstOrDefault(t => t.TypeName == "تحويل صادر من صندوق");
+            var inType = allTypes.FirstOrDefault(t => t.TypeName == "تحويل وارد إلى صندوق");
+
+            if (outType == null || inType == null)
+                return OperationResult.Fail("أنواع حركات التحويل بين الصناديق غير معرفة في قاعدة البيانات");
+
+            DateTime now = DateTime.Now;
+            string outNotes = string.IsNullOrWhiteSpace(notes)
+                ? $"تحويل إلى {toBox.CashBoxName}"
+                : $"تحويل إلى {toBox.CashBoxName} - {notes}";
+
+            string inNotes = string.IsNullOrWhiteSpace(notes)
+                ? $"تحويل من {fromBox.CashBoxName}"
+                : $"تحويل من {fromBox.CashBoxName} - {notes}";
+
+            using (SqlConnection connection = new SqlConnection(clsDataSettings.ConnectionString))
+            {
+                connection.Open();
+                SqlTransaction sqlTransaction = connection.BeginTransaction();
+
+                try
+                {
+                    // 1. تسجيل حركة الصادر من الصندوق الأول
+                    FinancialTransaction outTx = new FinancialTransaction
+                    {
+                        CashBoxID = fromCashBoxID,
+                        FinancialTransactionTypeID = outType.FinancialTransactionTypeID,
+                        Amount = amount,
+                        TransactionDate = now,
+                        Notes = outNotes,
+                        CreatedByUserID = userID
+                    };
+
+                    int outId = FinancialTransactionsDAL.Insert(outTx, connection, sqlTransaction);
+                    if (outId <= 0)
+                        throw new Exception("فشل تسجيل حركة التحويل الصادر");
+
+                    // 2. تسجيل حركة الوارد إلى الصندوق الثاني
+                    FinancialTransaction inTx = new FinancialTransaction
+                    {
+                        CashBoxID = toCashBoxID,
+                        FinancialTransactionTypeID = inType.FinancialTransactionTypeID,
+                        Amount = amount,
+                        TransactionDate = now,
+                        Notes = inNotes,
+                        CreatedByUserID = userID
+                    };
+
+                    int inId = FinancialTransactionsDAL.Insert(inTx, connection, sqlTransaction);
+                    if (inId <= 0)
+                        throw new Exception("فشل تسجيل حركة التحويل الوارد");
+
+                    sqlTransaction.Commit();
+                    return OperationResult.Ok($"تم تحويل مبلغ {amount:N0} من ({fromBox.CashBoxName}) إلى ({toBox.CashBoxName}) بنجاح");
+                }
+                catch (Exception ex)
+                {
+                    sqlTransaction.Rollback();
+                    return OperationResult.Fail(ex.Message);
+                }
+            }
+        }
+    }
+
+
     
 }
 

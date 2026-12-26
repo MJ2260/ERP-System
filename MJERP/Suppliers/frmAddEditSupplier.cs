@@ -146,42 +146,30 @@ namespace MJERP.Suppliers
                 timer.Start();
             }
 
-            private void _RestDefaultValues()
+        private void _RestDefaultValues()
+        {
+            if (_Mode == enMode.Update)
             {
-                if (_Mode == enMode.Update)
-                {
-                    this.Text =
-                        "تحديث بيانات المورد";
-
-                    lbTitleInfo.Text =
-                        "تحديث بيانات المورد";
-                }
-                else
-                {
-                    this.Text =
-                        "إضافة مورد جديد";
-
-                    lbTitleInfo.Text =
-                        "إضافة مورد جديد";
-
-                    _Supplier =
-                        new Supplier();
-                }
-
-                lbID.Text = "[????]";
-
-                txtSupplierName.Text = "";
-
-                txtPhone.Text = "";
-
-                txtAddress.Text = "";
-
-                txtNotes.Text = "";
-
-                rbYes.Checked = true;
+                this.Text = "تحديث بيانات المورد";
+                lbTitleInfo.Text = "تحديث بيانات المورد";
+            }
+            else
+            {
+                this.Text = "إضافة مورد جديد";
+                lbTitleInfo.Text = "إضافة مورد جديد";
+                _Supplier = new Supplier();
             }
 
-            private void _LoadData()
+            lbID.Text = "[????]";
+            txtSupplierName.Text = "";
+            txtPhone.Text = "";
+            txtAddress.Text = "";
+            txtNotes.Text = "";
+            rbYes.Checked = true;
+            errorProvider1.Clear();
+        }
+
+        private void _LoadData()
             {
                 _Supplier =
                     SuppliersService
@@ -232,33 +220,31 @@ namespace MJERP.Suppliers
                 }
             }
 
-            private bool _Validate()
+        private bool _Validate()
+        {
+            bool isValid = true;
+            errorProvider1.Clear();
+
+            if (string.IsNullOrWhiteSpace(txtSupplierName.Text))
             {
-                bool isValid = true;
-
-                errorProvider1.Clear();
-
-                if
-                (
-                    string.IsNullOrWhiteSpace
-                    (
-                        txtSupplierName.Text
-                    )
-                )
-                {
-                    isValid = false;
-
-                    errorProvider1.SetError
-                    (
-                        txtSupplierName,
-                        "اسم المورد مطلوب!"
-                    );
-                }
-
-                return isValid;
+                isValid = false;
+                errorProvider1.SetError(txtSupplierName, "اسم المورد مطلوب!");
             }
 
-            private void frmAddUpdateSupplier_Load
+            string phone = txtPhone.Text.Trim();
+            if (!string.IsNullOrWhiteSpace(phone))
+            {
+                if (phone.Length < 10 || !System.Linq.Enumerable.All(phone, char.IsDigit))
+                {
+                    isValid = false;
+                    errorProvider1.SetError(txtPhone, "يجب إدخال رقم هاتف صحيح مكون من 10 إلى 11 رقماً!");
+                }
+            }
+
+            return isValid;
+        }
+
+        private void frmAddUpdateSupplier_Load
             (
                 object sender,
                 EventArgs e
@@ -278,127 +264,71 @@ namespace MJERP.Suppliers
 
             if (!_Validate())
             {
-                MessageBox.Show
-                (
-                    "عدّل الأخطاء قبل الحفظ.",
-
-                    "تنبيه",
-
-                    MessageBoxButtons.OK,
-
-                    MessageBoxIcon.Warning
-                );
-
+                MessageBox.Show("عدّل الأخطاء قبل الحفظ.", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
             try
             {
-                Supplier supplier =
-                    new Supplier();
+                Supplier supplier = new Supplier();
 
                 if (_Mode == enMode.Update)
                 {
-                    supplier.SupplierID =
-                        _Supplier.SupplierID;
+                    supplier.SupplierID = _Supplier.SupplierID;
                 }
 
-                supplier.SupplierName =
-                    txtSupplierName.Text
-                    .Trim();
+                supplier.SupplierName = txtSupplierName.Text.Trim();
+                supplier.Phone = txtPhone.Text.Trim();
+                supplier.Address = txtAddress.Text.Trim();
+                supplier.Notes = txtNotes.Text.Trim();
+                supplier.IsActive = rbYes.Checked;
+                supplier.CreatedDate = DateTime.Now;
+                supplier.CreatedByUserID = Session.CurrentUser.UserID;
 
-                supplier.Phone =
-                    txtPhone.Text.Trim();
-
-                supplier.Address =
-                    txtAddress.Text.Trim();
-
-                supplier.Notes =
-                    txtNotes.Text.Trim();
-
-                supplier.IsActive =
-                    rbYes.Checked;
-
-                supplier.CreatedDate =
-                    DateTime.Now;
-
-                supplier.CreatedByUserID =
-                    Session.CurrentUser.UserID;
-
-                SuppliersService service =
-                    new SuppliersService();
+                SuppliersService service = new SuppliersService();
 
                 // 🟢 Add
-
                 if (_Mode == enMode.AddNew)
                 {
-                    var addResult =
-                        service.CreateSupplier
-                        (
-                            supplier
-                        );
+                    var addResult = service.CreateSupplier(supplier);
 
                     if (addResult.Success)
                     {
-                        _Mode =
-                            enMode.Update;
+                        _Mode = enMode.Update;
+                        _Supplier = supplier;
+                        lbID.Text = supplier.SupplierID > 0 ? supplier.SupplierID.ToString() : lbID.Text;
 
-                        _Supplier =
-                            supplier;
+                        ShowNotification(addResult.Message, NotificationType.Success);
 
-                        ShowNotification
-                        (
-                            addResult.Message,
-                            NotificationType.Success
-                        );
+                        lbTitleInfo.Text = "تحديث بيانات المورد";
+                        this.Text = "تحديث بيانات المورد";
 
-                        lbTitleInfo.Text =
-                            "تحديث بيانات المورد";
-
-                        this.Text =
-                            "تحديث بيانات المورد";
+                        OnSupplierSaved?.Invoke(supplier.SupplierID);
                     }
                     else
                     {
-                        ShowNotification
-                        (
-                            addResult.Message,
-                            NotificationType.Error
-                        );
+                        ShowNotification(addResult.Message, NotificationType.Error);
                     }
                 }
-
                 // 🔵 Update
-
                 else
                 {
-                    var updateResult =
-                        service.UpdateSupplier
-                        (
-                            supplier
-                        );
+                    var updateResult = service.UpdateSupplier(supplier);
 
                     if (updateResult.Success)
                     {
-                        ShowNotification
-                        (
-                            updateResult.Message,
-                            NotificationType.Update
-                        );
+                        ShowNotification(updateResult.Message, NotificationType.Update);
+                        OnSupplierSaved?.Invoke(supplier.SupplierID);
                     }
                     else
                     {
-                        ShowNotification
-                        (
-                            updateResult.Message,
-                            NotificationType.Error
-                        );
+                        ShowNotification(updateResult.Message, NotificationType.Error);
                     }
                 }
             }
             catch (Exception ex)
             {
-                MessageBox.Show(ex.Message);
+                MessageBox.Show(ex.Message, "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
     }

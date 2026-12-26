@@ -29,7 +29,7 @@ namespace MJERP.Financial
             {
                 // 🚫 Ignore Debt CashBox
 
-                if (item.CashBoxName == "دين")
+                if (item.CashBoxID == 0)
                     continue;
 
                 comboCashBox.Items.Add(item);

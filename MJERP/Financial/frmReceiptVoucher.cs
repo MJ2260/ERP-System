@@ -196,7 +196,7 @@ namespace MJERP.Financial
             {
                 // 🚫 Ignore Debt CashBox
 
-                if (item.CashBoxName == "دين")
+                if (item.CashBoxID == 0)
                     continue;
 
                 comboCashBox.Items.Add(item);
@@ -327,9 +327,11 @@ namespace MJERP.Financial
 
         private void ارجاعمبلغللزبونToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            decimal amount = (decimal)dgvCustomers.CurrentRow.Cells[2].Value;
-            int id = (int)dgvCustomers.CurrentRow.Cells[3].Value;
-            string Name = dgvCustomers.CurrentRow.Cells[0].Value.ToString();
+            if (dgvCustomers.CurrentRow == null) return;
+
+            decimal amount = Convert.ToDecimal(dgvCustomers.CurrentRow.Cells["CurrentBalance"].Value);
+            int id = Convert.ToInt32(dgvCustomers.CurrentRow.Cells["CustomerID"].Value);
+            string name = dgvCustomers.CurrentRow.Cells["FullName"].Value.ToString();
 
             if (amount >= 0)
             {
@@ -337,9 +339,11 @@ namespace MJERP.Financial
                 return;
             }
 
-            frmReturnPaymentToCustomer frm = new frmReturnPaymentToCustomer(id, amount, Name);
-            frm.ShowDialog();
-            
+            frmReturnPaymentToCustomer frm = new frmReturnPaymentToCustomer(id, amount, name);
+            if (frm.ShowDialog() == DialogResult.OK)
+            {
+                LoadCustomers(txtSearch.Text);
+            }
         }
     }
 }
